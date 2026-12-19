@@ -13,13 +13,13 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Earlier: v0.3.2 (static MSVC runtime on Windows + pluginval on the three platforms; a friend's Windows DAW
   did not list the VST3, still unconfirmed: if it does not show either, ask which DAW, where he copied
   `Slicer.vst3`, and whether he looked among the instruments; common selection mark), v0.3.1, v0.3.0.
-- Branch **code-review-fixes** (local, not pushed yet): fixes from a full code review (DECISIONS "Code review",
-  "Playback", "Sampling"): Rec WAV 24-bit stereo + try-lock; host bypass = silence; mono output with stereo
-  input; 30-minute sample limit + no crash on allocation failure; loader stops when the processor is destroyed;
-  Help mid-drag ends the host gestures; empty Rec WAV detected; SampleRecorder guard before prepare(); fewer
-  idle repaints (UiKit `setStyle` compares); master gain loop vectorised; field signatures without allocations.
-  New "Robustness" tests in SlicerTest. To share with Lauki / the guide (owner's go-ahead): the bypass
-  override and the UiKit `setStyle` comparison (Lauki has the same code).
+- **Code review** (PR #29, merged on `main`, not released yet): Rec WAV 24-bit stereo + try-lock; host bypass =
+  silence; mono output with stereo input; 30-minute sample limit + no crash on allocation failure; loader stops
+  when the processor is destroyed; Help mid-drag ends the host gestures; empty Rec WAV detected; SampleRecorder
+  guard before prepare(); fewer idle repaints (UiKit `setStyle` compares); master gain loop vectorised; field
+  signatures without allocations. "Robustness" tests in SlicerTest; ASan + UBSan and TSan builds clean.
+  Guide: PR enrike/ixi-juce-guide#23 (merged: §6, §10, `IxiUiKit.h`). The Lauki session was told on
+  2026-12-19 (bypass, mono output, long files, SampleRecorder guard, UiKit repaints, gestures); its owner decides.
 
 ## Pending / ideas
 
