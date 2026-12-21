@@ -19,8 +19,17 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   guard before prepare(); fewer idle repaints (UiKit `setStyle` compares); master gain loop vectorised; field
   signatures without allocations. "Robustness" tests in SlicerTest; ASan + UBSan and TSan builds clean.
   Guide: PR enrike/ixi-juce-guide#23 (merged: §6, §10, `IxiUiKit.h`). The Lauki session was told on
-  2026-12-19 (bypass, mono output, long files, SampleRecorder guard, UiKit repaints, gestures); its owner decides.
-- Next: the owner tags `v0.4.1` on `main`.
+  2026-12-19; it applied them (enrike/Lauki#23, db36e30: bypass, output channels, 30-minute limit reading straight
+  into its own buffers, SampleRecorder guard, IxiUiKit.h from the guide; the gesture point did not apply to Lauki;
+  it did not add "Nothing was recorded" to its Rec WAV). They ship with Lauki's next version.
+- `main` = 0d92595 (PR #31, version 0.4.1). **Next: the owner creates the `v0.4.1` tag / Release** (link:
+  https://github.com/enrike/Slicer/releases/new?tag=v0.4.1&target=main&title=Slicer%20v0.4.1); then follow the tag
+  build (three platforms; macOS may need "Re-run failed jobs") and give the Release link.
+- Release notes, macOS: the packages are unsigned and not notarized. Text given to the owner for v0.4.1: app =
+  right-click → Open, or on macOS 15+ System Settings → Privacy & Security → "Open Anyway"; plugins =
+  `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Slicer.vst3` (and `.../Components/Slicer.component`).
+  The v0.4.0 Release's macOS note says `GrainBox.app` by mistake: the owner may fix it on the web (the session
+  cannot edit releases).
 
 ## Pending / ideas
 
