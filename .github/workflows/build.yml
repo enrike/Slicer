@@ -173,3 +173,30 @@ jobs:
               --title "Slicer $GITHUB_REF_NAME" \
               --generate-notes
           fi
+
+      - name: macOS notes in the Release (unsigned builds)
+        # Every Release says how to open the unsigned macOS packages (ixi guide §8), so nobody pastes it by hand.
+        # Added once, after the notes written on the web or generated; skipped once the Apple secrets exist.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+        run: |
+          if [ -n "$MACOS_CERTIFICATE" ]; then exit 0; fi   # signed builds need no such note
+          body=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          if grep -q "not signed or notarized" <<< "$body"; then exit 0; fi
+          cat > macos.md <<'EOF'
+          **macOS:** the packages are not signed or notarized yet, so macOS blocks them the first time:
+
+          - **App:** right-click `@APP@.app` → Open → Open. On macOS 15 (Sequoia) and later, try to open it once,
+            then go to System Settings → Privacy & Security and click "Open Anyway".
+          - **Plugins (VST3 / AU):** after copying them, remove the quarantine flag in Terminal, or the DAW may not
+            load them:
+
+                xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/@APP@.vst3
+                xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/@APP@.component
+
+            The same command works for the app: `xattr -dr com.apple.quarantine /path/to/@APP@.app`.
+          EOF
+          sed -i "s/@APP@/Slicer/g" macos.md
+          { printf '%s\n\n' "$body"; cat macos.md; } > notes.md
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file notes.md

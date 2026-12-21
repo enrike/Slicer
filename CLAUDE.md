@@ -27,7 +27,8 @@ field). Standalone + VST3 + LV2 (+ AU on macOS). License: GPL-3.0-or-later.
   web ("Draft a new release", new tag on `main`, publish): if the release already exists the
   workflow only uploads the zips. Marking a release as pre-release is also done by the user on
   the web. The app shows "v" + the project version next to its name. macOS builds are unsigned (no
-  certificate yet): first launch needs right-click → Open or removing the quarantine.
+  certificate yet): first launch needs right-click → Open ("Open Anyway" on macOS 15+) or removing the
+  quarantine; the release job appends that note to the Release by itself (ixi-juce-guide §8), nobody pastes it.
 - The user writes in Spanish; answer in Spanish.
 - After a UI change, show a screenshot crop of the affected area.
 - When a CI build the user should test finishes, give the download links: one per platform built
