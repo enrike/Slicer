@@ -23,19 +23,18 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   the master box (PR #27). v0.3.2 (static MSVC runtime on Windows + pluginval on the three platforms; a friend's
   Windows DAW did not list the VST3, still unconfirmed: if it does not show either, ask which DAW, where they
   copied `Slicer.vst3`, and whether they looked among the instruments; common selection mark), v0.3.1, v0.3.0.
-- Release notes, macOS: the packages are unsigned and not notarized. The v0.4.1 Release carries the note: app =
-  right-click → Open, or on macOS 15+ System Settings → Privacy & Security → "Open Anyway"; plugins =
-  `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Slicer.vst3` (and `.../Components/Slicer.component`).
-  Reuse it in the next releases. The v0.4.0 Release's macOS note says `GrainBox.app` by mistake: the owner may fix
+- Release notes, macOS: the packages are unsigned and not notarized. From the next release the workflow's release
+  job appends the note by itself (step "macOS notes in the Release", copied from ixi-juce-guide
+  `templates/ci/build.yml`, guide PR #25; once, skipped if the text is already there or `MACOS_CERTIFICATE`
+  exists): app = right-click → Open, or on macOS 15+ "Open Anyway"; plugins = `xattr -dr com.apple.quarantine`.
+  v0.4.1 has it pasted by hand. The v0.4.0 Release's macOS note says `GrainBox.app` by mistake: the owner may fix
   it on the web (the session cannot edit releases).
 - 2026-12-21, at the owner's request: SpinDrum, GrainBox, StockSynth, SHELL and Circles (web prototype, a
   shorter web-specific list) were sent the code review's points to check (bypass, output channels, Rec WAV,
   long files, gestures, SampleRecorder guard, idle repaints, master gain, robustness tests, macOS release notes);
   their owner decides. The points the guide lacked are in **enrike/ixi-juce-guide#24** (§3 Play icon, §6 master
-  gain and SampleRecorder guard, §8 macOS release-note text, §10 idle CPU, §12 checklist row): open, waiting for
-  "mergea".
-- `main` = 5cae488 (PR #33, STATUS only after the tag). Next: merge the guide PR when the owner says so; new
-  work on a new branch.
+  gain and SampleRecorder guard, §8 macOS release-note text, §10 idle CPU, §12 checklist row): merged.
+- `main` = cad04ac (PR #34, STATUS only). Next: nothing pending; new work on a new branch.
 
 ## Pending / ideas
 
