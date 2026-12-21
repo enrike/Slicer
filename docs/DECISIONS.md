@@ -59,6 +59,11 @@ behave the same. Add a line whenever something new is decided.
 - Selection mark (common rule, ixi-juce-guide §3): a frame separate from the box, never its own border:
   1 px blue #2563eb 3 px outside the 10 px box, 1 px white just inside it; the same for one or many; selected
   boxes are drawn on top. Slicer keeps the muted fade on the frame too.
+- **Not used in Slicer** (owner, 2026-12-21): the guide's rules for items tied to sounds (ixi-juce-guide §3 / §12,
+  from SpinDrum: item context menu, copying a sound with a right-button drag, audio files dropped on an item).
+  Slicer's layers have no sound of their own: all of them play slices of the one active sample, and Reverse is
+  global. A layer menu would only hold mute and stop, so the **right-click keeps muting the layer at once** (as
+  double-click and the keys 1-8); files dropped anywhere on the window go to the sample library.
 - Shared look (owner, Dec 2026; ixi-juce-guide §3, GrainBox's design review): last card **SETTINGS & SESSIONS**;
   **Pitch Range** (was "Vertical Pitch Range"), value `-12 to +12 st`; Play / Stop and Hide Panel icons from
   the shared kit (`playIcon`, `stopIcon`, `panelIcon` in UiKit.h, copied from IxiUiKit.h).
