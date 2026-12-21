@@ -28,7 +28,14 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Slicer.vst3` (and `.../Components/Slicer.component`).
   Reuse it in the next releases. The v0.4.0 Release's macOS note says `GrainBox.app` by mistake: the owner may fix
   it on the web (the session cannot edit releases).
-- `main` = 6b9e97f (PR #32, STATUS only after the tag). Next: nothing pending; new work on a new branch.
+- 2026-12-21, at the owner's request: SpinDrum, GrainBox, StockSynth, SHELL and Circles (web prototype, a
+  shorter web-specific list) were sent the code review's points to check (bypass, output channels, Rec WAV,
+  long files, gestures, SampleRecorder guard, idle repaints, master gain, robustness tests, macOS release notes);
+  their owner decides. The points the guide lacked are in **enrike/ixi-juce-guide#24** (§3 Play icon, §6 master
+  gain and SampleRecorder guard, §8 macOS release-note text, §10 idle CPU, §12 checklist row): open, waiting for
+  "mergea".
+- `main` = 5cae488 (PR #33, STATUS only after the tag). Next: merge the guide PR when the owner says so; new
+  work on a new branch.
 
 ## Pending / ideas
 
