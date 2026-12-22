@@ -194,6 +194,44 @@ inline double centStepSemitones (const ModelParams& p, double canvasHeight)
     return pxPerSemitone >= 70.0 ? 0.1 : 0.25;
 }
 
+/** Numbered pitch references (ixi-juce-guide §3, shared with SpinDrum): at least minLabels numbers are always in
+    view, whatever the Pitch Range. Step = the widest of 12, 6, 3, 1 or 0.5 st that leaves minLabels of its multiples
+    where a number fits (marginPx from the top and bottom edges), else 0.1 st. Counted in pixels because Slicer's
+    axis is two linear halves around 0 st (top edge = pitchT, bottom edge = pitchB). Returns cents. */
+inline int pitchLabelStepCents (const ModelParams& p, double canvasHeight, double marginPx = 16.0, int minLabels = 3)
+{
+    double mn, mx, span; semitoneBounds (p, mn, mx, span);
+    for (const int step : { 1200, 600, 300, 100, 50 })
+    {
+        int n = 0;
+        for (int k = (int) std::ceil (mn * 100.0 / step - 1e-9); k <= (int) std::floor (mx * 100.0 / step + 1e-9); ++k)
+        {
+            const double y = semitonesToNormY (p, k * step / 100.0) * canvasHeight;
+            if (y >= marginPx && y <= canvasHeight - marginPx) ++n;
+        }
+        if (n >= minLabels) return step;
+    }
+    return 10;
+}
+
+/** Calls f (cents, y) for every pitch number to draw, from the bottom up: the multiples of pitchLabelStepCents
+    inside the Pitch Range, at least fitPx from the edges and minGapPx apart (the gap only matters when both ends
+    of the range have the same sign and the numbers crowd into one half of the field). */
+template <typename F>
+inline void forEachPitchLabel (const ModelParams& p, double canvasHeight, F&& f, double fitPx = 8.0, double minGapPx = 12.0)
+{
+    double mn, mx, span; semitoneBounds (p, mn, mx, span);
+    const int step = pitchLabelStepCents (p, canvasHeight);
+    double lastY = 1e9;
+    for (int k = (int) std::ceil (mn * 100.0 / step - 1e-9); k <= (int) std::floor (mx * 100.0 / step + 1e-9); ++k)
+    {
+        const double y = semitonesToNormY (p, k * step / 100.0) * canvasHeight;
+        if (y < fitPx || y > canvasHeight - fitPx || lastY - y < minGapPx) continue;
+        lastY = y;
+        f (k * step, y);
+    }
+}
+
 /** Where the Grey node sticks vertically for the current grid (Off: where it is dropped). */
 inline double snapGreyNodeY (const ModelParams& p, double ny, double canvasHeight)
 {

@@ -34,7 +34,12 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   long files, gestures, SampleRecorder guard, idle repaints, master gain, robustness tests, macOS release notes);
   their owner decides. The points the guide lacked are in **enrike/ixi-juce-guide#24** (§3 Play icon, §6 master
   gain and SampleRecorder guard, §8 macOS release-note text, §10 idle CPU, §12 checklist row): merged.
-- `main` = cad04ac (PR #34, STATUS only). Next: nothing pending; new work on a new branch.
+- `main` = 69c8294 (PR #35: the release job appends the macOS notes; DECISIONS: SpinDrum's item rules (context
+  menu, sound drag, drop on an item) are not used in Slicer, its layers share one sample).
+- **On `next` (pushed 2026-12-22, not merged)**: pitch numbers, at least 3 always in view (shared rule from
+  SpinDrum, ixi-juce-guide §3; DECISIONS "Pitch numbers"). Built and tested here (SlicerTest + host test),
+  snapshots `pitch-1.png` / `pitch-2-5.png`. Build for the owner to try: manual run 51032723522 (all platforms).
+  SpinDrum was told its guide formula assumes a linear pitch axis (Slicer counts in pixels).
 
 ## Pending / ideas
 
@@ -55,6 +60,9 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - The clone is shallow and single-branch: fetch other branches with an explicit refspec
   (`git fetch --depth=30 origin +refs/heads/X:refs/remotes/origin/X`) and add it to
   `remote.origin.fetch` before `push -u`, or the upstream is not set.
+- An empty commit does not start the work-branch build (`paths-ignore`: no changed files = skipped), and a head
+  commit with `[skip ci]` skips it too. To build a branch whose last commit is docs-only, start a manual run
+  (`gh api -X POST .../actions/workflows/build.yml/dispatches -f ref=<branch>`; it builds all three platforms).
 - The LV2 host test prints `error: (string):1:4: bad verb` 3 times per round: it also happens on `main`
   (v0.2.1), comes from the host side (JUCE's LV2 host / serd) and the test passes. Not investigated.
 - Artifact zips cannot be downloaded from the session (blob host blocked by the proxy); the

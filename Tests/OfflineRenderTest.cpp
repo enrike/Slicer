@@ -297,6 +297,37 @@ int main (int argc, char** argv)
         check (std::abs (slicer::layerSemitones (mp, 2) - 12.0 * std::log2 (1.5)) < 1e-9, "harmonic grid: 5 st snaps to h3 (+7.02 st)");
         mp.pitchB = -36; mp.pitchT = 36;
         check (slicer::harmonicCount (mp) == 64, "harmonic grid: 64 harmonics fit in -36..+36");
+
+        // Pitch numbers: at least 3 in view in any Pitch Range (ixi-juce-guide §3, shared with SpinDrum)
+        {
+            auto pp = mp;
+            auto stepFor = [&] (int b, int t, double h) { pp.pitchB = b; pp.pitchT = t; return slicer::pitchLabelStepCents (pp, h); };
+            check (stepFor (-12, 12, 700) == 600, "pitch numbers: -12..+12 every 6 st (-6, 0, +6)");
+            check (stepFor (-36, 36, 700) == 1200, "pitch numbers: -36..+36 every octave");
+            check (stepFor (-2, 2, 700) == 100, "pitch numbers: -2..+2 every semitone");
+            check (stepFor (-1, 1, 700) == 50, "pitch numbers: -1..+1 every 0.5 st");
+            check (stepFor (0, 1, 700) == 10, "pitch numbers: 0..+1 every 0.1 st");
+
+            // Every range through 0 st (the field shows it whole): at least 3 numbers; same-sign ranges
+            // (one half squeezed): never two numbers closer than the minimum gap.
+            int fewest = 99; juce::String worst;
+            double closest = 1e9;
+            for (const double h : { 300.0, 500.0, 740.0 })
+                for (int b = -36; b <= 36; ++b)
+                    for (int t = b + 1; t <= 36; ++t)
+                    {
+                        pp.pitchB = b; pp.pitchT = t;
+                        int n = 0; double lastY = 1e9;
+                        slicer::forEachPitchLabel (pp, h, [&] (int, double y) { ++n; closest = std::min (closest, lastY - y); lastY = y; });
+                        if (b <= 0 && t >= 0 && n < fewest)
+                        {
+                            fewest = n;
+                            worst = juce::String (b) + ".." + juce::String (t) + " at " + juce::String (h) + " px";
+                        }
+                    }
+            check (fewest >= 3, "pitch numbers: at least 3 in every range through 0 st (fewest " + juce::String (fewest) + ", " + worst + ")");
+            check (closest >= 12.0, "pitch numbers: never closer than 12 px (closest " + juce::String (closest, 1) + " px)");
+        }
     }
 
     std::cout << "Sessions & state" << std::endl;
@@ -809,6 +840,22 @@ int main (int argc, char** argv)
             juce::PNGImageFormat().writeImageToStream (gimg, gos);
         }
         proc->setParam ("pitchGrid", 0.0f);
+
+        // pitch numbers in narrow / uneven Pitch Ranges (at least 3 always in view, ixi-juce-guide §3)
+        for (auto [lo, hi, name] : { std::tuple { -1.0f, 1.0f, "pitch-1.png" }, std::tuple { -2.0f, 5.0f, "pitch-2-5.png" } })
+        {
+            proc->setParam ("pitchMin", lo);
+            proc->setParam ("pitchMax", hi);
+            std::unique_ptr<juce::AudioProcessorEditor> ped (proc->createEditor());
+            ped->setSize (1360, 800);
+            auto pimg = ped->createComponentSnapshot (ped->getLocalBounds(), true, 2.0f);
+            auto pshot = outDir.getChildFile (name);
+            pshot.deleteFile();
+            juce::FileOutputStream pos (pshot);
+            juce::PNGImageFormat().writeImageToStream (pimg, pos);
+        }
+        proc->setParam ("pitchMin", -12.0f);
+        proc->setParam ("pitchMax", 12.0f);
 
         {
             // no samples: the Sample menu reads "— Choose or import audio —" (ixi-juce-guide §3)

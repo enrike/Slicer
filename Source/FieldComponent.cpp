@@ -426,9 +426,7 @@ void FieldComponent::drawPitchGrid (juce::Graphics& g, const ModelParams& mp, fl
 void FieldComponent::drawReferenceMarks (juce::Graphics& g, const ModelParams& mp, float W, float H)
 {
     double minSt, maxSt, span; semitoneBounds (mp, minSt, maxSt, span);
-    const double pxPerSt = H / span;
     const double centStep = centStepSemitones (mp, H);
-    const int labelEvery = pxPerSt >= 18 ? 1 : (pxPerSt >= 9 ? 2 : (pxPerSt >= 4.5 ? 6 : 12));
 
     g.setColour (kGuide.withAlpha (0.28f));
     for (int idx = (int) std::ceil (minSt / centStep); idx <= (int) std::floor (maxSt / centStep); ++idx)
@@ -440,25 +438,35 @@ void FieldComponent::drawReferenceMarks (juce::Graphics& g, const ModelParams& m
         g.fillRect ((int) W - 5, (int) y, 5, 1);
     }
 
+    // a tick on every semitone: longer every 6, the longest at 0
+    auto tickLength = [] (int st) { return st == 0 ? 11.0f : (std::abs (st) % 6 == 0 ? 9.0f : 7.0f); };
     for (int st = (int) std::ceil (minSt); st <= (int) std::floor (maxSt); ++st)
     {
         const float y = (float) (semitonesToNormY (mp, st) * H);
         if (y < 0 || y > H) continue;
         const bool isZero = st == 0;
-        const bool isMajor = isZero || (std::abs (st) % 6 == 0);
-        const float tick = isZero ? 11.0f : (isMajor ? 9.0f : 7.0f);
-        const float lw = isZero ? 1.3f : (isMajor ? 1.15f : 1.0f);
+        const float lw = isZero ? 1.3f : (std::abs (st) % 6 == 0 ? 1.15f : 1.0f);
         g.setColour (kGuide.withAlpha (isZero ? 0.65f : 0.42f));
-        g.fillRect (W - tick, y - lw * 0.5f, tick, lw);
-
-        if ((isZero || std::abs (st) % labelEvery == 0) && y >= 8 && y <= H - 8)
-        {
-            g.setColour (kGuide.withAlpha (isZero ? 0.78f : 0.55f));
-            g.setFont (ui::mono (9.0f, isZero));
-            g.drawText (isZero ? juce::String ("0st") : (st > 0 ? "+" : "") + juce::String (st),
-                        juce::Rectangle<float> (W - tick - 3 - 60, y - 7, 60, 14), juce::Justification::centredRight);
-        }
+        g.fillRect (W - tickLength (st), y - lw * 0.5f, tickLength (st), lw);
     }
+
+    // numbers: at least 3 in view in any Pitch Range (ixi-juce-guide §3); a number between semitones gets its own tick
+    forEachPitchLabel (mp, H, [&] (int cents, double yd)
+    {
+        const float y = (float) yd;
+        const bool isZero = cents == 0, whole = cents % 100 == 0;
+        const float tick = whole ? tickLength (cents / 100) : 7.0f;
+        if (! whole)
+        {
+            g.setColour (kGuide.withAlpha (0.42f));
+            g.fillRect (W - tick, y - 0.5f, tick, 1.0f);
+        }
+        const juce::String number = whole ? juce::String (cents / 100) : juce::String (cents / 100.0, 1);
+        g.setColour (kGuide.withAlpha (isZero ? 0.78f : 0.55f));
+        g.setFont (ui::mono (9.0f, isZero));
+        g.drawText (isZero ? juce::String ("0st") : (cents > 0 ? "+" : "") + number,
+                    juce::Rectangle<float> (W - tick - 3 - 60, y - 7, 60, 14), juce::Justification::centredRight);
+    });
 }
 
 void FieldComponent::drawHud (juce::Graphics& g, const ModelParams& mp)
