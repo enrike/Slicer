@@ -153,3 +153,12 @@ behave the same. Add a line whenever something new is decided.
 - Cents: the old snap, Grey node only. Sessions: `pitchGrid` / `scale` (ids); `snapGrid` still
   written (true = Cents) and read from web / older sessions.
 - The grid lines are drawn on the field with the guides (root / octaves stronger).
+- **Pitch numbers** (shared rule from SpinDrum, owner, 2026-12-22; ixi-juce-guide §3): at least 3 numbered
+  references are always in view, whatever the Pitch Range. The step is the widest of 12, 6, 3, 1 or 0.5 st that
+  leaves 3 numbers where they fit (16 px from the edges), else 0.1 st: ±12 shows -6, 0st, +6; -2..+5 every
+  semitone; -1..+1 every 0.5 st. Slicer's axis is two linear halves around 0 st (top = Pitch Range top, bottom =
+  bottom), so the numbers are counted in pixels with that mapping, not on a linear range
+  (`slicer::pitchLabelStepCents`, `forEachPitchLabel`). They keep Slicer's place and style: on the right edge, next
+  to the semitone ticks, in every grid mode; `+4.5` for a number between semitones (with its own 7 px tick);
+  never closer than 12 px. Ranges with both ends of the same sign squeeze the range into one half: there the rule
+  can fail (e.g. +35..+36 has no room for any number), as the ticks already did.
