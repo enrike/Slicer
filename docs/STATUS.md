@@ -34,7 +34,11 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   long files, gestures, SampleRecorder guard, idle repaints, master gain, robustness tests, macOS release notes);
   their owner decides. The points the guide lacked are in **enrike/ixi-juce-guide#24** (§3 Play icon, §6 master
   gain and SampleRecorder guard, §8 macOS release-note text, §10 idle CPU, §12 checklist row): merged.
-- `main` = cad04ac (PR #34, STATUS only). Next: nothing pending; new work on a new branch.
+- `main` = 69c8294 (PR #35: the release job appends the macOS notes; DECISIONS: SpinDrum's item rules (context
+  menu, sound drag, drop on an item) are not used in Slicer, its layers share one sample).
+- **Waiting on `next` (local, for the next batch; owner, 2026-12-22)**: pitch numbers, at least 3 always in view
+  (shared rule from SpinDrum, ixi-juce-guide §3; DECISIONS "Pitch numbers"). Built and tested here (SlicerTest +
+  host test), snapshots `pitch-1.png` / `pitch-2-5.png`; not tried in the app by the owner yet.
 
 ## Pending / ideas
 
