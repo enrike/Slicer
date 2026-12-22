@@ -217,12 +217,14 @@ public:
 
     //==============================================================================
     // Recording of the master output to WAV
-    bool startRecording();
-    juce::File stopRecording();                         // returns the temp file that was written
+    // Straight to ~/Music/Slicer/slicer_YYYY_MM_DD_HH_MM_SS.wav, no dialog (same as the other ixi apps).
+    bool startRecording (juce::String* error = nullptr);
+    juce::int64 stopRecording();                        // frames written; 0: nothing reached the file, which is deleted
     bool isRecording() const                            { return recording.load(); }
-    juce::int64 getRecordedFrames() const               { return recordedFrames.load(); }   // 0: nothing reached the file
-    juce::Time getRecordingStartTime() const            { return recordingStart; }
+    juce::int64 getRecordedFrames() const               { return recordedFrames.load(); }
+    juce::File getRecordingFile() const                 { return recordingFile; }
     static juce::String makeWavFileName (juce::Time t);
+    juce::File recordDir;                               // tests: overrides ~/Music/Slicer
 
     //==============================================================================
     // SAMPLING card (same as Lauki's): records an input, Slicer's output or both into
@@ -326,7 +328,6 @@ private:
     std::atomic<bool> recording { false };
     std::atomic<juce::int64> recordedFrames { 0 };
     juce::File recordingFile;
-    juce::Time recordingStart;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SlicerAudioProcessor)
 };

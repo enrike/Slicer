@@ -89,7 +89,11 @@ behave the same. Add a line whenever something new is decided.
   input through).
 - Rec WAV (top bar): **24-bit stereo** WAV, like Lauki (ixi-juce-guide §3); a mono output goes to both
   channels. The audio thread only try-locks the writer (SpinLock, as Lauki). Stopping with no frames written
-  (e.g. the engine was suspended) says "Nothing was recorded." instead of offering an empty file.
+  (e.g. the engine was suspended) deletes the empty file and says "Nothing was recorded."
+- Rec WAV saves **straight to `~/Music/Slicer/slicer_YYYY_MM_DD_HH_MM_SS.wav`, no dialog** (owner, 2026-12-22:
+  Slicer was the only ixi app that asked where to save when stopping). Same as Lauki, SpinDrum, GrainBox,
+  StockSynth and SHELL: toasts "Recording to <file>", "Recording saved to <full path>" (texts as theirs, not
+  Slicer's quoted-name style), "Recording failed: <why>"; a second file in the same second gets "(2)".
 
 ## Sessions
 - JSON with `"app"`, settings, `samples` [{path, name}] and `activeSample`. Sessions of

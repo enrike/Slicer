@@ -1114,22 +1114,23 @@ void SlicerAudioProcessor::resetToDefaults()
 // Recording
 juce::String SlicerAudioProcessor::makeWavFileName (juce::Time t)
 {
-    auto p2 = [] (int n) { return juce::String (n).paddedLeft ('0', 2); };
-    return "slicer_" + juce::String (t.getYear()) + "_" + p2 (t.getMonth() + 1) + "_" + p2 (t.getDayOfMonth())
-           + "_" + p2 (t.getHours()) + "_" + p2 (t.getMinutes()) + ".wav";
+    return "slicer_" + t.formatted ("%Y_%m_%d_%H_%M_%S") + ".wav";
 }
 
-bool SlicerAudioProcessor::startRecording()
+bool SlicerAudioProcessor::startRecording (juce::String* error)
 {
-    if (isRecording()) return false;
+    auto fail = [error] (const juce::String& why) { if (error != nullptr) *error = why; return false; };
+    if (isRecording()) return fail ("already recording");
 
-    recordingStart = juce::Time::getCurrentTime();
-    recordingFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                        .getNonexistentChildFile ("slicer_recording", ".wav");
+    const auto dir = recordDir != juce::File() ? recordDir
+                                               : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Slicer");
+    if (! dir.createDirectory())
+        return fail ("cannot create " + dir.getFullPathName());
+    recordingFile = dir.getChildFile (makeWavFileName (juce::Time::getCurrentTime())).getNonexistentSibling();
 
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (recordingFile);
     if (static_cast<juce::FileOutputStream*> (stream.get())->failedToOpen())
-        return false;
+        return fail ("cannot write " + recordingFile.getFullPathName());
 
     // 24-bit stereo, same as Lauki (ixi-juce-guide §3)
     juce::WavAudioFormat wav;
@@ -1138,7 +1139,7 @@ bool SlicerAudioProcessor::startRecording()
                                                    .withNumChannels (2)
                                                    .withBitsPerSample (24));
     if (writer == nullptr)
-        return false;
+        return fail ("cannot create the WAV writer");
 
     auto tw = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (writer.release(), writerThread, 65536);
     {
@@ -1150,16 +1151,19 @@ bool SlicerAudioProcessor::startRecording()
     return true;
 }
 
-juce::File SlicerAudioProcessor::stopRecording()
+juce::int64 SlicerAudioProcessor::stopRecording()
 {
-    recording = false;
+    const bool wasRecording = recording.exchange (false);
     std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> old;
     {
         const juce::SpinLock::ScopedLockType lock (writerLock);
         old = std::move (threadedWriter);
     }
     old.reset();   // flushes and closes the file
-    return recordingFile;
+    const auto frames = recordedFrames.load();
+    if (wasRecording && frames == 0)
+        recordingFile.deleteFile();   // e.g. the audio engine was suspended: no empty WAV left behind
+    return frames;
 }
 
 //==============================================================================
