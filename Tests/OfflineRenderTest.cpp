@@ -681,23 +681,36 @@ int main (int argc, char** argv)
         waitFor ([&] { return rp->getActiveSample() != nullptr && ! rp->isLoadingSamples(); });
         juce::AudioBuffer<float> rout;
 
-        // Rec WAV: 24-bit stereo (ixi-juce-guide §3, same as Lauki); nothing written = nothing to save
+        // Rec WAV: 24-bit stereo (ixi-juce-guide §3), straight to the folder (Music/Slicer), no dialog, as the
+        // other ixi apps; nothing written = the empty file is deleted
+        const auto recDir = outDir.getChildFile ("rec-wav");
+        recDir.deleteRecursively();
+        rp->recordDir = recDir;
         check (rp->startRecording() && rp->isRecording(), "Rec WAV starts");
-        const auto emptyTmp = rp->stopRecording();
-        check (! rp->isRecording() && rp->getRecordedFrames() == 0,
-               "Rec WAV stopped with no audio processed: 0 frames (the editor says \"Nothing was recorded\")");
-        emptyTmp.deleteFile();
+        const auto emptyFile = rp->getRecordingFile();
+        check (emptyFile.getParentDirectory() == recDir && emptyFile.getFileName().matchesWildcard ("slicer_????_??_??_??_??_??.wav", false),
+               "Rec WAV writes straight to the folder as slicer_YYYY_MM_DD_HH_MM_SS.wav (" + emptyFile.getFileName() + ")");
+        check (rp->stopRecording() == 0 && ! rp->isRecording() && ! emptyFile.existsAsFile(),
+               "Rec WAV stopped with no audio processed: 0 frames, the empty file is deleted (the editor says \"Nothing was recorded\")");
         rp->setParam ("play", 1.0f);
         rp->startRecording();
         render (*rp, rout, 20);
-        const auto recTmp = rp->stopRecording();
-        check (rp->getRecordedFrames() == 20 * 512, "Rec WAV counts the frames it wrote (" + juce::String (rp->getRecordedFrames()) + ")");
+        const auto recFile = rp->getRecordingFile();
+        check (rp->stopRecording() == 20 * 512, "Rec WAV counts the frames it wrote (" + juce::String (rp->getRecordedFrames()) + ")");
         {
-            std::unique_ptr<juce::AudioFormatReader> rd (juce::WavAudioFormat().createReaderFor (new juce::FileInputStream (recTmp), true));
+            std::unique_ptr<juce::AudioFormatReader> rd (juce::WavAudioFormat().createReaderFor (new juce::FileInputStream (recFile), true));
             check (rd != nullptr && rd->bitsPerSample == 24 && ! rd->usesFloatingPointData && rd->numChannels == 2
-                       && rd->lengthInSamples == 20 * 512, "Rec WAV file: 24-bit stereo with every frame");
+                       && rd->lengthInSamples == 20 * 512, "Rec WAV file: 24-bit stereo with every frame, kept in the folder");
         }
-        recTmp.deleteFile();
+        {
+            juce::String err;
+            const bool started = rp->startRecording (&err);
+            const auto second = rp->getRecordingFile();
+            check (started && second != recFile && recFile.existsAsFile(),
+                   "Rec WAV: a second recording never overwrites the first (" + second.getFileName() + ")");
+            rp->stopRecording();
+        }
+        recDir.deleteRecursively();
 
         // a host bypass gives silence: the input (open for the SAMPLING card) never reaches the output
         {

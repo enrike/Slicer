@@ -119,7 +119,7 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     masterSlider.setDoubleClickReturnValue (true, -3.1);
 
     recBtn.onClick = [this] { toggleRecording(); };
-    recBtn.setTooltip ("Record stereo master output to slicer_year_month_day_hour_min.wav");
+    recBtn.setTooltip ("Record the stereo master output to ~/Music/Slicer/slicer_YYYY_MM_DD_HH_MM_SS.wav (24-bit)");
     helpBtn.onClick = [this] { if (help.isVisible()) closeHelp(); else openHelp(); };
     helpBtn.setTooltip ("Quick help (H or ?)");
     panelBtn.setIcon (panelIcon);
@@ -523,42 +523,21 @@ void SlicerAudioProcessorEditor::chooseSampleFiles()
 // Recording
 void SlicerAudioProcessorEditor::toggleRecording()
 {
+    // Same as the other ixi apps: straight to Music/Slicer, no dialog.
     if (! proc.isRecording())
     {
-        if (proc.startRecording())
-            status ("Recording to \"" + SlicerAudioProcessor::makeWavFileName (proc.getRecordingStartTime()) + "\".");
+        juce::String err;
+        if (proc.startRecording (&err))
+            status ("Recording to " + proc.getRecordingFile().getFileName());
         else
-            status ("Could not start recording.");
+            status ("Recording failed: " + err);
         return;
     }
 
-    const auto tmp = proc.stopRecording();
-    const auto name = SlicerAudioProcessor::makeWavFileName (proc.getRecordingStartTime());
-    if (! tmp.existsAsFile() || proc.getRecordedFrames() == 0)   // e.g. the audio engine was suspended
-    {
-        tmp.deleteFile();
-        status ("Nothing was recorded.");
-        return;
-    }
-
-    chooser = std::make_unique<juce::FileChooser> ("Save recording", lastDirectory.getChildFile (name), "*.wav");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [this, tmp] (const juce::FileChooser& fc)
-                          {
-                              auto dest = fc.getResult();
-                              if (dest == juce::File())
-                              {
-                                  tmp.deleteFile();
-                                  status ("Recording discarded.");
-                                  return;
-                              }
-                              dest = dest.withFileExtension ("wav");
-                              dest.deleteFile();
-                              const bool ok = tmp.moveFileTo (dest) || (tmp.copyFileTo (dest) && tmp.deleteFile());
-                              lastDirectory = dest.getParentDirectory();
-                              status (ok ? "Saved \"" + dest.getFileName() + "\"." : juce::String ("Could not save the WAV file."));
-                          });
+    if (proc.stopRecording() > 0)
+        status ("Recording saved to " + proc.getRecordingFile().getFullPathName());
+    else
+        status ("Nothing was recorded.");   // e.g. the audio engine was suspended; the empty file is deleted
 }
 
 //==============================================================================

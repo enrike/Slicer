@@ -28,7 +28,7 @@ LV2 / AU plugin inside a DAW, on Windows, macOS and Linux.
   without stopping the sound.
 - **Sampling** records an audio input, Slicer's own output or both into a new sample (up to 1 minute), which
   is added to the library and starts playing at once. **Start at** waits for the sound before recording.
-- **Rec WAV** records what you hear to a WAV file. In a DAW, the main settings are automatable parameters.
+- **Rec WAV** records what you hear to a WAV file in Music/Slicer. In a DAW, the main settings are automatable parameters.
 
 Press **Help** in the app for the full description of every control.
 
