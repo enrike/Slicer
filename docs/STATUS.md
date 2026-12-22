@@ -39,7 +39,11 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Merged in PR #36 (2026-12-22), not released yet: pitch numbers, at least 3 always in view (shared rule from
   SpinDrum, ixi-juce-guide §3; DECISIONS "Pitch numbers"); tried by the owner in the manual build 51032723522.
   SpinDrum was told its guide formula assumes a linear pitch axis (Slicer counts in pixels).
-- `main` = f9fa39b (PR #36). Next: new work on `next`; release v0.4.2 only when the owner asks.
+- Merged in PR #38 (2026-12-22), not released yet: **Rec WAV saves straight to `~/Music/Slicer/slicer_YYYY_MM_DD_HH_MM_SS.wav`,
+  no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
+  Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
+  owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
+- `main` = d276527 (PR #38). Next: new work on `next`; release v0.4.2 (pitch numbers + Rec WAV) only when the owner asks.
 
 ## Pending / ideas
 
