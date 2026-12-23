@@ -2,7 +2,7 @@
 
 Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.md.
 
-## Where things are (2026-12-21)
+## Where things are (2026-12-23)
 
 - The repository is now **enrike/Slicer** (renamed from `enrike/slicer`; GitHub redirects the old name).
 - Latest release: **v0.4.1** (https://github.com/enrike/Slicer/releases/tag/v0.4.1, tag `v0.4.1` = 0d92595,
@@ -39,7 +39,21 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Merged in PR #36 (2026-12-22), not released yet: pitch numbers, at least 3 always in view (shared rule from
   SpinDrum, ixi-juce-guide §3; DECISIONS "Pitch numbers"); tried by the owner in the manual build 51032723522.
   SpinDrum was told its guide formula assumes a linear pitch axis (Slicer counts in pixels).
-- `main` = f9fa39b (PR #36). Next: new work on `next`; release v0.4.2 only when the owner asks.
+- Merged in PR #38 (2026-12-22), not released yet: **Rec WAV saves straight to `~/Music/Slicer/slicer_YYYY_MM_DD_HH_MM_SS.wav`,
+  no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
+  Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
+  owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
+- `main` = d276527 (PR #38). Release v0.4.2 (pitch numbers + Rec WAV without dialog) only when the owner asks.
+- **Next task (owner, 2026-12-23): an "idle = no repaints" test in SlicerTest, in Slicer only** (not in the guide,
+  not sent to the other apps unless the owner asks). Why: the code review found ~35 button repaints a second while
+  idle, and only by reading code; a test catches that kind of regression the day it comes in, on any machine (a
+  CPU % measured here or on GitHub is not the owner's). Plan: open the editor in a real window under Xvfb +
+  openbox (as `runBenchmark` in Tests/OfflineRenderTest.cpp: `addToDesktop`), not playing, not recording, Box speed
+  0; keep calling processBlock (silence) so the engine badge stays "running" as in real use; let it settle ~1.5 s,
+  then count paints for ~3 s: expect 0. Count with a top-level probe component around the editor whose
+  `paintOverChildren` runs on every paint (record `g.getClipBounds()` and the child under it, so a failure names
+  the culprit). Fix whatever repaints for no reason. If something must animate while idle, say so in DECISIONS.
+  Also asked (2026-12-23): no per-app optimisation rounds for now; a full CPU measurement only before each app's v1.0.
 
 ## Pending / ideas
 
