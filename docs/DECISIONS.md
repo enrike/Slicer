@@ -123,6 +123,8 @@ behave the same. Add a line whenever something new is decided.
 ## Animation
 - Moving boxes, playheads and meters are redrawn at a fixed 15 fps (dragging at 60). No
   control in the UI and not stored in sessions.
+- **Idle = no repaints** (owner, 2026-12-23): stopped, not recording and with Box speed 0, the editor paints
+  nothing; SlicerTest checks it ("Idle"). Anything that must animate while idle has to be agreed and noted here.
 
 ## Playback
 - A playhead never stays outside its slice: when the slice moves away from it, it jumps into the
