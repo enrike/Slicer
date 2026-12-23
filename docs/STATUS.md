@@ -43,9 +43,9 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
   Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
   owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
-- `main` = d276527 (PR #38). Release v0.4.2 (pitch numbers + Rec WAV without dialog) only when the owner asks.
+- `main` = PR #40. Release v0.4.2 (pitch numbers + Rec WAV without dialog) only when the owner asks.
 - **"Idle = no repaints" test** (owner, 2026-12-23; in Slicer only: not in the guide, not sent to the other apps
-  unless the owner asks), branch `claude/idle-repaint-test`, pushed, not merged yet. SlicerTest section "Idle":
+  unless the owner asks), merged in PR #40. SlicerTest section "Idle":
   the editor in a real window, a sample loaded, stopped, Box speed 0, processBlock running; settles 1.5 s, then
   0 paints allowed in 3 s; a failure lists the painted areas and components. It also checks that the probe sees the
   opening and a dB change. It shares the single message loop of the "Host thread" test (runs before it; adds ~5 s).
