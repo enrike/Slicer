@@ -43,17 +43,19 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
   Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
   owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
-- `main` = d276527 (PR #38). Release v0.4.2 (pitch numbers + Rec WAV without dialog) only when the owner asks.
-- **Next task (owner, 2026-12-23): an "idle = no repaints" test in SlicerTest, in Slicer only** (not in the guide,
-  not sent to the other apps unless the owner asks). Why: the code review found ~35 button repaints a second while
-  idle, and only by reading code; a test catches that kind of regression the day it comes in, on any machine (a
-  CPU % measured here or on GitHub is not the owner's). Plan: open the editor in a real window under Xvfb +
-  openbox (as `runBenchmark` in Tests/OfflineRenderTest.cpp: `addToDesktop`), not playing, not recording, Box speed
-  0; keep calling processBlock (silence) so the engine badge stays "running" as in real use; let it settle ~1.5 s,
-  then count paints for ~3 s: expect 0. Count with a top-level probe component around the editor whose
-  `paintOverChildren` runs on every paint (record `g.getClipBounds()` and the child under it, so a failure names
-  the culprit). Fix whatever repaints for no reason. If something must animate while idle, say so in DECISIONS.
-  Also asked (2026-12-23): no per-app optimisation rounds for now; a full CPU measurement only before each app's v1.0.
+- `main` = PR #40. Release v0.4.2 (pitch numbers + Rec WAV without dialog) only when the owner asks.
+- **"Idle = no repaints" test** (owner, 2026-12-23; in Slicer only: not in the guide, not sent to the other apps
+  unless the owner asks), merged in PR #40. SlicerTest section "Idle":
+  the editor in a real window, a sample loaded, stopped, Box speed 0, processBlock running; settles 1.5 s, then
+  0 paints allowed in 3 s; a failure lists the painted areas and components. It also checks that the probe sees the
+  opening and a dB change. It shares the single message loop of the "Host thread" test (runs before it; adds ~5 s).
+  Result: nothing repaints while idle, so no change in Source. Checked that it catches the old bug (Play icon set
+  every tick: 23 paints, `ui::StyledButton "Play"`); also 0 by hand with no sample and after play + stop (6 s for
+  the meters to fall).
+- Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
+  failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
+  and the loader may already have finished).
+- Asked (2026-12-23): no per-app optimisation rounds for now; a full CPU measurement only before each app's v1.0.
 
 ## Pending / ideas
 

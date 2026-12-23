@@ -26,7 +26,12 @@
 #include "Toast.h"
 #include "FieldComponent.h"
 #include <sys/resource.h>
+#include <map>
 #include <thread>
+#include <typeinfo>
+#if __has_include (<cxxabi.h>)
+ #include <cxxabi.h>
+#endif
 
 namespace
 {
@@ -79,6 +84,68 @@ float render (SlicerAudioProcessor& p, juce::AudioBuffer<float>& out, int blocks
     }
     return peak;
 }
+
+/** Holds the editor in a real window and counts every paint of it while `counting` is on, with the
+    components that were painted (so a failure names the culprit). */
+struct PaintProbe : juce::Component
+{
+    explicit PaintProbe (juce::AudioProcessorEditor* ed) : editor (ed)
+    {
+        setOpaque (true);
+        setSize (ed->getWidth(), ed->getHeight());
+        addAndMakeVisible (*editor);
+    }
+
+    // runs at the end of each paint of the window, whichever child asked for it
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        ++total;
+        if (! counting) return;
+        ++paints;
+        juce::StringArray names;
+        collect (*editor, g, names);
+        ++where[g.getClipBounds().toString() + " " + names.joinIntoString (", ", 0, 5)
+                + (names.size() > 5 ? " and " + juce::String (names.size() - 5) + " more" : juce::String())];
+    }
+
+    juce::String report() const
+    {
+        juce::String s;
+        for (auto& [what, n] : where) s << "\n           " << n << " x " << what;
+        return s;
+    }
+
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+    bool counting = false;             // message thread only, like the rest
+    int paints = 0, total = 0;
+
+private:
+    static juce::String describe (juce::Component& c)
+    {
+        juce::String type (typeid (c).name());
+       #if __has_include (<cxxabi.h>)
+        int status = 0;
+        if (char* d = abi::__cxa_demangle (typeid (c).name(), nullptr, nullptr, &status)) { type = d; std::free (d); }
+       #endif
+        if (auto* b = dynamic_cast<juce::Button*> (&c)) type << " \"" << b->getButtonText() << "\"";
+        return type;
+    }
+
+    // the innermost visible components inside the painted region
+    void collect (juce::Component& c, juce::Graphics& g, juce::StringArray& names)
+    {
+        bool inChild = false;
+        for (auto* ch : c.getChildren())
+            if (ch->isVisible() && g.clipRegionIntersects (getLocalArea (ch, ch->getLocalBounds())))
+            {
+                inChild = true;
+                collect (*ch, g, names);
+            }
+        if (! inChild) names.add (describe (c));
+    }
+
+    std::map<juce::String, int> where;
+};
 } // namespace
 
 static int runBenchmark (const juce::File& outDir, float realSpeed, int fps)
@@ -902,9 +969,28 @@ int main (int argc, char** argv)
         ed.reset();
     }
 
-    // Last: it runs the message loop, which can only be done once per process.
-    std::cout << "Host thread" << std::endl;
+    // Last: these run the message loop, which can only be done once per process. One loop for both:
+    // the idle check goes first and the host thread test starts when it has finished.
     {
+        // Idle = no repaints: a sample loaded, not playing, not recording, Box speed 0, the engine running.
+        // Nothing moves on the screen, so the editor must not paint at all.
+        auto idleProc = std::make_unique<SlicerAudioProcessor>();
+        idleProc->prepareToPlay (48000.0, 256);
+        idleProc->loadSampleFiles ({ wavFile });
+        waitFor ([&] { return idleProc->getActiveSample() != nullptr && ! idleProc->isLoadingSamples(); });
+        idleProc->setParam ("play", 0.0f);
+        idleProc->setParam ("boxSpeed", 0.0f);
+        std::unique_ptr<PaintProbe> probe;
+        {
+            auto* ed = idleProc->createEditor();
+            ed->setSize (1280, 780);
+            probe = std::make_unique<PaintProbe> (ed);
+        }
+        probe->addToDesktop (0);
+        probe->setVisible (true);
+        int openingPaints = 0, idlePaints = -1, changePaints = 0;
+        juce::String idleReport;
+
         // A host (the LV2 wrapper on Linux, many DAWs) calls setState / getState from its own
         // thread while our message thread runs the editor and the timers on the same data.
         juce::MemoryBlock stateA, stateB;
@@ -914,10 +1000,7 @@ int main (int argc, char** argv)
         proc->setParam ("play", 1.0f);
         proc->getStateInformation (stateB);
 
-        std::unique_ptr<juce::AudioProcessorEditor> win (proc->createEditor());
-        win->setSize (1360, 800);
-        win->addToDesktop (0);
-        win->setVisible (true);
+        std::unique_ptr<juce::AudioProcessorEditor> win;
 
         std::atomic<bool> done { false };
         std::atomic<int> badStates { 0 };
@@ -925,6 +1008,43 @@ int main (int argc, char** argv)
         {
             juce::AudioBuffer<float> b (2, 256);
             juce::MidiBuffer m;
+
+            // the idle editor, with the audio running (silence) as in real use
+            auto runIdle = [&] (int ms)
+            {
+                const auto end = juce::Time::getMillisecondCounterHiRes() + ms;
+                while (juce::Time::getMillisecondCounterHiRes() < end)
+                {
+                    idleProc->processBlock (b, m);
+                    juce::Thread::sleep (5);
+                }
+            };
+            auto onMessageThread = [] (std::function<void()> f)
+            {
+                juce::WaitableEvent ran;
+                juce::MessageManager::callAsync ([&] { f(); ran.signal(); });
+                ran.wait (-1);
+            };
+            runIdle (1500);    // the window opens and settles
+            onMessageThread ([&] { openingPaints = probe->total; probe->counting = true; });
+            runIdle (3000);
+            onMessageThread ([&]
+            {
+                idlePaints = probe->paints;
+                idleReport = probe->report();
+                idleProc->setParam ("masterDb", -20.0f);   // a visible change: the probe must see it
+            });
+            runIdle (400);
+            onMessageThread ([&]
+            {
+                changePaints = probe->paints - idlePaints;
+                probe.reset();
+                win.reset (proc->createEditor());
+                win->setSize (1360, 800);
+                win->addToDesktop (0);
+                win->setVisible (true);
+            });
+
             for (int i = 0; i < 300; ++i)
             {
                 const auto& st = (i % 2 == 0) ? stateA : stateB;
@@ -943,6 +1063,13 @@ int main (int argc, char** argv)
         juce::Timer::callAfterDelay (120000, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
         juce::MessageManager::getInstance()->runDispatchLoop();
         host.join();
+
+        std::cout << "Idle" << std::endl;
+        check (openingPaints > 0 && changePaints > 0, "the paint probe works (" + juce::String (openingPaints)
+                   + " paints on opening, " + juce::String (changePaints) + " after a change)");
+        check (idlePaints == 0, "idle = no repaints (" + juce::String (idlePaints) + " paints in 3 s)" + idleReport);
+
+        std::cout << "Host thread" << std::endl;
         check (done.load(), "300 set/get state calls from a host thread while the editor runs");
         check (badStates == 0, "the state always comes back");
         check ((int) proc->getParam ("layers") == 3, "the last state set wins");
