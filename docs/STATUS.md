@@ -55,8 +55,8 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
-- **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles), local branch `fold-cards`,
-  not pushed yet: see DECISIONS.
+- **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles), branch `fold-cards`,
+  pushed, not merged yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released
   yet: see DECISIONS "Sampling". Copied from Lauki's implementation (its branch `sampling-gain`). The compact panel got
   tighter to make room for the row.
