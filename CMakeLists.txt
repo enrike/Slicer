@@ -65,7 +65,8 @@ target_sources(Slicer PRIVATE
     Source/InspectorPanel.cpp
     Source/HelpOverlay.cpp
     Source/StandaloneApp.cpp
-    Source/SampleRecorder.cpp)
+    Source/SampleRecorder.cpp
+    Source/X11FullScreen.cpp)
 
 juce_add_binary_data(SlicerAssets SOURCES Resources/ixi_logo.png)
 

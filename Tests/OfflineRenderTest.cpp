@@ -1048,6 +1048,42 @@ int main (int argc, char** argv)
             juce::PNGImageFormat().writeImageToStream (eimg, eos);
         }
 
+        // full screen (V, F11): only the field; Esc comes back without touching the sound (ixi-juce-guide §3)
+        {
+            const juce::KeyPress v ('v', {}, 'v'), f11 (juce::KeyPress::F11Key), esc (juce::KeyPress::escapeKey), h ('h', {}, 'h');
+            FieldComponent* field = nullptr;
+            for (auto* c : ed->getChildren())
+                if (auto* f = dynamic_cast<FieldComponent*> (c)) field = f;
+            auto visible = [&]
+            {
+                int n = 0;
+                for (auto* c : ed->getChildren())
+                    if (c->isVisible() && c != field && c != toast && c != ed->resizableCorner.get()
+                        && dynamic_cast<juce::TooltipWindow*> (c) == nullptr) ++n;
+                return n;
+            };
+            const auto normal = field->getBounds();
+            const int controls = visible();
+            const bool wasPlaying = proc->isPlaying();
+            ed->keyPressed (v);
+            check (field->getBounds() == ed->getLocalBounds() && visible() == 0 && controls > 5, "V: only the field, it fills the editor");
+            auto fimg = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            auto fshot = outDir.getChildFile ("full.png");
+            fshot.deleteFile();
+            juce::FileOutputStream fsos (fshot);
+            juce::PNGImageFormat().writeImageToStream (fimg, fsos);
+            ed->keyPressed (h);
+            ed->keyPressed (esc);
+            const bool stillFull = field->getBounds() == ed->getLocalBounds();
+            ed->keyPressed (esc);
+            check (stillFull && field->getBounds() == normal && visible() == controls, "Esc closes Help first, then leaves full screen");
+            check (wasPlaying && proc->isPlaying(), "Esc does not stop the sound");
+            ed->keyPressed (f11);
+            const bool in = field->getBounds() == ed->getLocalBounds();
+            ed->keyPressed (f11);
+            check (in && field->getBounds() == normal, "F11 goes in and out");
+        }
+
         ed->keyPressed (juce::KeyPress ('h', juce::ModifierKeys(), 'h'));
         auto helpImg = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
         auto helpShot = outDir.getChildFile ("help.png");

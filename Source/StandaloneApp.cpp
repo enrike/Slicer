@@ -37,6 +37,13 @@ class SlicerStandaloneWindow final : public juce::StandaloneFilterWindow
 public:
     using StandaloneFilterWindow::StandaloneFilterWindow;
 
+    ~SlicerStandaloneWindow() override
+    {
+        // closed in full screen: back to the normal bounds first (JUCE saves the position when it is destroyed)
+        auto& desktop = juce::Desktop::getInstance();
+        if (desktop.getKioskModeComponent() == this) desktop.setKioskModeComponent (nullptr);
+    }
+
 private:
     // Replaces JUCE's menu (Audio/MIDI settings, save / load / reset state).
     void buttonClicked (juce::Button* button) override
