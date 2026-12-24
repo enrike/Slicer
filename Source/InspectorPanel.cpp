@@ -193,7 +193,8 @@ public:
                  &hSampling, &hSessions, &hSettings, &sessionBadge, &gridBadge, &recMeter, &recBadge, &recSourceLbl, &recSourceCombo, &recGainLbl, &recGain, &recGainVal, &recStartLbl, &recThreshold, &recStartVal, &recActiveLbl, &recActiveSeg, &recBtn,
                  &sessionLbl, &sessionCombo, &removeBtn, &saveBtn, &importBtn, &newBtn, &resetBtn,
                  &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR,
-                 &gridLbl, &gridCombo, &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn })
+                 &gridLbl, &gridCombo, &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn,
+                 &imageLbl, &imageBtn, &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
             addAndMakeVisible (c);
 
         auto status = [this] (const juce::String& s) { if (actions.status) actions.status (s); };
@@ -453,6 +454,30 @@ public:
         bgLbl.setText ("Background");
         bgSwatch.onClick = [this] { if (actions.chooseBackground) actions.chooseBackground (bgSwatch); };
 
+        // Background image: a picture of the user's behind the field; it is only seen
+        imageLbl.setText ("Image");
+        imageLbl.setTooltip ("A picture of yours behind the field: a score, a graphic score, a map, a photo... It changes nothing in the sound");
+        imageBtn.onClick = [this] { if (actions.chooseImage) actions.chooseImage(); };
+        imageDelBtn.setTooltip ("Remove the background image");
+        imageDelBtn.onClick = [this] { proc.removeFieldImage(); refresh(); };
+        amountLbl.setText ("Amount");
+        amount.setSliderStyle (juce::Slider::LinearHorizontal);
+        amount.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        amount.setWantsKeyboardFocus (false);
+        amount.setRange (0.0, 1.0, 0.01);
+        amount.setDoubleClickReturnValue (true, slicer::FieldImage::kDefaultAmount);
+        amount.setTooltip ("How much of the image shows over the background colour (double-click: 35%)");
+        amount.onValueChange = [this]
+        {
+            if (updating) return;
+            proc.ui.imageAmount = (float) amount.getValue();
+            refresh();
+        };
+        fitLbl.setText ("Fit");
+        fitLbl.setTooltip ("Stretch: every box stays on the same point of the image when the window changes. "
+                           "Crop: the image keeps its proportions and fills the field");
+        fitSeg.onChange = [this] (bool crop) { proc.ui.imageCrop = crop; };
+
         guidesBtn.setTooltip ("Show or hide the pitch & cent reference marks on the right (G)");
         guidesBtn.onClick = [this, status]
         {
@@ -634,9 +659,29 @@ public:
         }
         if (bgSwatch.colour != proc.ui.background) { bgSwatch.colour = proc.ui.background; bgSwatch.repaint(); }
         bgSwatch.setTooltip ("Field colour #" + proc.ui.background.toDisplayString (false).toLowerCase() + ". Click to change it");
+        const auto* im = proc.ui.image.get();
+        if (const auto id = im != nullptr ? im->id + im->name : juce::String(); id != lastImage)
+        {
+            lastImage = id;
+            fitImageName();
+            imageBtn.setTooltip (im != nullptr ? im->name + ". Click to choose another" : juce::String ("Load a PNG or JPG (also: drop it on the window)"));
+        }
+        if (! amount.isMouseButtonDown()) amount.setValue (proc.ui.imageAmount, juce::dontSendNotification);
+        amountVal.setText (juce::String (juce::roundToInt (proc.ui.imageAmount * 100.0f)) + "%");
+        fitSeg.setState (proc.ui.imageCrop);
         guidesBtn.setButtonText (proc.ui.guides ? "Hide Guides (G)" : "Show Guides (G)");
         guidesBtn.setStyle (proc.ui.guides ? StyledButton::normal() : StyledButton::active());
-        if (proc.cardOpen != laidOutOpen && onFold) onFold();   // a click, or a restored state
+        if ((proc.cardOpen != laidOutOpen || (im != nullptr) != laidOutImage) && onFold) onFold();   // a click, or a restored state
+    }
+
+    /** The Image button: the name of the file, cut to fit. */
+    void fitImageName()
+    {
+        const auto name = proc.ui.image != nullptr ? proc.ui.image->name : juce::String ("Load Image");
+        auto text = name;
+        for (int n = name.length() - 1; n > 0 && imageBtn.getWidth() > 0 && textWidth (sans (10.0f), text) > (float) imageBtn.getWidth() - 12.0f; --n)
+            text = name.substring (0, n).trimEnd() + u8 ("\xe2\x80\xa6");
+        imageBtn.setButtonText (text);
     }
 
     //==============================================================================
@@ -644,7 +689,8 @@ public:
 
     int layout (int width, bool compact, bool apply, const OpenCards& open)
     {
-        if (apply) laidOutOpen = open;
+        const bool hasImage = proc.ui.image != nullptr;
+        if (apply) { laidOutOpen = open; laidOutImage = hasImage; }
         // Compact panel (same reductions as Lauki v0.3.0), so everything fits at the default window size;
         // "compact" (short windows) tightens it a little more.
         const int pad = 6;
@@ -857,12 +903,36 @@ public:
             row.removeFromLeft (8);
             place (bgSwatch, row.removeFromLeft (28));
             y += rowH + mt;
+            // Image [name][x]; with an image, Amount and Fit
+            row = { x0, y, w, rowH };
+            place (imageLbl, row.removeFromLeft (52));
+            if (hasImage) rightAlign (row, imageDelBtn, 22);
+            place (imageBtn, row);
+            y += rowH + mt;
+            if (hasImage)
+            {
+                row = { x0, y, w, smallH };
+                place (amountLbl, row.removeFromLeft (52));
+                place (amountVal, row.removeFromRight (40));
+                place (amount, row.reduced (4, 0));
+                y += smallH + mt;
+                row = { x0, y, w, smallH };
+                place (fitLbl, row.removeFromLeft (52));
+                place (fitSeg, row.removeFromRight (fitSeg.getIdealWidth()));
+                y += smallH + mt;
+            }
             place (resetBtn, { x0 + w - 104, y, 104, 20 });
             y += 20;
         }
         endFold (Proc::kSettingsCard, { &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR, &gridLbl, &gridCombo,
-                                        &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn, &resetBtn });
-        if (apply) placeFoldBadges();
+                                        &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn, &imageLbl, &imageBtn, &resetBtn });
+        if (apply)
+        {
+            for (auto* c : std::initializer_list<juce::Component*> { &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
+                c->setVisible (hasImage && open[Proc::kSettingsCard]);
+            fitImageName();
+            placeFoldBadges();
+        }
 
         return y - gapCards + pad;
     }
@@ -909,6 +979,12 @@ private:
     std::vector<int> seps;
     std::pair<int, int> lastGridSig { -1, -1 };
     OpenCards laidOutOpen { false, false, true };
+    bool laidOutImage = false;
+    juce::String lastImage { "?" };
+    TextItem imageLbl { lblFont() }, amountLbl { lblFont() }, fitLbl { lblFont() }, amountVal { mono (10.0f), slate700, juce::Justification::centredRight };
+    StyledButton imageBtn { "Load Image", StyledButton::normal(), 10.0f }, imageDelBtn { u8 (SLICER_TIMES), StyledButton::danger(), 12.0f };
+    juce::Slider amount;
+    SegmentedToggle fitSeg { "Stretch", "Crop", blue };
     juce::Rectangle<int> foldCards[Proc::kNumFoldCards];
     juce::String sessionName { "No sessions" };
 

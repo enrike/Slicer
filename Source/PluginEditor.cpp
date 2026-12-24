@@ -92,6 +92,7 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
           [this] { resetToDefault(); },
           [this] { newSession(); },
           [this] (juce::Component& c) { chooseBackground (c); },
+          [this] { chooseImage(); },
           [this] (int i) { selectSession (i); },
           [this] (int i) { removeSession (i); },
           [this] (const juce::String& s) { status (s); } })
@@ -572,13 +573,32 @@ void SlicerAudioProcessorEditor::filesDropped (const juce::StringArray& files, i
 {
     setDropOverlay (false);
     juce::Array<juce::File> audio;
+    juce::File image;
     for (auto& f : files)
     {
         juce::File file (f);
-        if (file.existsAsFile() && ! file.hasFileExtension ("json"))
+        if (file.existsAsFile() && slicer::FieldImage::isImageFile (file))
+        {
+            if (image == juce::File()) image = file;
+        }
+        else if (file.existsAsFile() && ! file.hasFileExtension ("json"))
             audio.add (file);
     }
+    if (image != juce::File()) proc.loadFieldImage (image);
     proc.loadSampleFiles (audio);
+}
+
+void SlicerAudioProcessorEditor::chooseImage()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Load background image", lastDirectory, "*.png;*.jpg;*.jpeg;*.PNG;*.JPG;*.JPEG");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [this] (const juce::FileChooser& fc)
+                          {
+                              const auto f = fc.getResult();
+                              if (f == juce::File()) return;
+                              lastDirectory = f.getParentDirectory();
+                              proc.loadFieldImage (f);
+                          });
 }
 
 void SlicerAudioProcessorEditor::chooseSampleFiles()
@@ -743,8 +763,9 @@ void SlicerAudioProcessorEditor::importSession()
                               juce::StringArray skipped;
                               for (const auto& f : picked)
                               {
-                                  const auto parsed = juce::JSON::parse (f.loadFileAsString());
+                                  auto parsed = juce::JSON::parse (f.loadFileAsString());
                                   if (! SlicerAudioProcessor::isSessionObject (parsed)) { skipped.add (f.getFileName()); continue; }
+                                  SlicerAudioProcessor::prepareSessionImage (parsed);
                                   const juce::ScopedLock sl (proc.sessionsLock);
                                   proc.sessions[f.getFileName()] = { f, parsed };
                                   if (firstKey.isEmpty()) firstKey = f.getFileName();

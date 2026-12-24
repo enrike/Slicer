@@ -55,6 +55,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
+- **Background image** (owner, 2026-12-24; guide §3, first in Circles), local branch `background-image`, not pushed yet: see DECISIONS.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released

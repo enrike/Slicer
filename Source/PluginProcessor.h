@@ -23,6 +23,7 @@
 #include <JuceHeader.h>
 #include "SlicerModel.h"
 #include "SampleRecorder.h"
+#include "FieldImage.h"
 #include <map>
 #include <condition_variable>
 #include <thread>
@@ -163,7 +164,16 @@ public:
         bool guides = true;
         int animationFps = 15;            // redraw rate of moving boxes / playheads (interaction stays at 60); fixed, not in the UI
         std::vector<juce::Colour> layerColours;
+        std::shared_ptr<const slicer::FieldImage> image;   // behind the field; only seen, never heard
+        float imageAmount = slicer::FieldImage::kDefaultAmount;
+        bool imageCrop = false;           // false: stretched to the field
     } ui;
+
+    /** Background image: read on the loader thread, shown when it is ready (keeps Amount and Fit). One that cannot be
+        read leaves the current one. */
+    void loadFieldImage (const juce::File&);
+    void removeFieldImage();
+    void takeNewImage();              // message thread: shows the image that was read, if any (the async update calls it)
 
     void regenerateLayerColours();
     float nodeVel[3][2] {};                             // kept only for session compatibility
@@ -201,6 +211,8 @@ public:
     juce::var snapshotSession() const;
     bool applySession (const juce::var& session, const juce::File& sessionFile = {});
     static bool isSessionObject (const juce::var& v);
+    /** Before a session read from a file goes to the list: the id of its background image, from its data. */
+    static void prepareSessionImage (juce::var& session);
     juce::StringArray lastMissingSamples;
 
     /** Back to the default state (parameters, boxes, locks, colours, view settings).
@@ -266,6 +278,11 @@ private:
     void writeState (juce::MemoryBlock& destData);      // message thread (or locked)
     void readState (const void* data, int sizeInBytes); // message thread (or locked)
     void refreshStateCache();
+    void setFieldImage (std::shared_ptr<const slicer::FieldImage>, float amount, bool crop);
+    juce::CriticalSection newImageLock;
+    std::shared_ptr<const slicer::FieldImage> newImage; // under newImageLock: read, waiting for the message thread
+    int newImageTicket = -1;                            // under newImageLock
+    std::atomic<int> imageTicket { 0 };                 // bumped by every change: a file read too late is dropped
     juce::CriticalSection stateCacheLock;
     juce::MemoryBlock stateCache, pendingState;         // under stateCacheLock
     bool hasPendingState = false;                       // under stateCacheLock

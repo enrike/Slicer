@@ -24,6 +24,7 @@ LV2 / AU plugin inside a DAW, on Windows, macOS and Linux.
   axes still. Layers can be muted with a right-click (or double-click) or the keys 1-8.
 - **Region, Reverse, Invert Pan** limit the slices to part of the sample, play them backwards or swap the
   stereo image.
+- **Background image**: a score, a graphic score, a map or a photo behind the field, to play over it
 - **Sessions** store the whole state, samples included, and you can switch between them while playing
   without stopping the sound.
 - **Sampling** records an audio input, Slicer's own output or both into a new sample (up to 1 minute), which
@@ -105,6 +106,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 |------|----------|
 | `Source/SlicerModel.h` | Pure maths ported 1:1 from the JS (`sl`, `getRate`, pitch ↔ Y mapping, snap, bounce/warp) |
 | `Source/PluginProcessor.*` | Audio engine (8 looping voices = `AudioBufferSourceNode` + `StereoPannerNode`), parameters, sample library, JSON sessions, WAV recording, Sampling, plugin state |
+| `Source/FieldImage.*` | Background image: the copy that goes in the sessions, decoding, scaling |
 | `Source/SampleRecorder.*` | Sampling recorder (input / output into `Music/Slicer/recordings/rec-NNN.wav`), same as Lauki's |
 | `Source/FieldComponent.*` | The 2D control field (canvas): layers, nodes, links, guides, marquee, HUD |
 | `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Sessions / Settings (the last three fold) |
