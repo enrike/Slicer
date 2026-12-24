@@ -38,6 +38,12 @@ inline const char* const kRecSourceIds[kNumRecSources] = { "in1", "in2", "in12",
 
 constexpr float kRecThresholdOff = -61.0f;   // "Start at" slider minimum = off (record at once)
 constexpr double kRecMaxSeconds = 60.0;       // a recording stops by itself after 1 minute (owner decision)
+// Gain (SAMPLING card), one value per source, applied before the meter and Start at (what they show is what is
+// recorded). The sources with Slicer's output make up for what Slicer takes off when it plays the recording again,
+// so sampling the output over and over keeps the level (shared rule, ixi-juce-guide §6). The inputs start at 0 dB.
+// Measured with one layer at the top (full volume), pan centre, default master: 0.45 = -6.9 dB, master -3.1 dB.
+constexpr float kRecGainMinDb = -24.0f, kRecGainMaxDb = 24.0f;
+inline constexpr float kRecGainDefaultDb[kNumRecSources] = { 0.0f, 0.0f, 0.0f, 10.0f, 10.0f };
 
 class SampleRecorder
 {
@@ -66,6 +72,8 @@ public:
 
     std::atomic<int> source { (int) RecSource::Input12 };
     std::atomic<float> thresholdDb { kRecThresholdOff };
+    std::atomic<float> gainDb[kNumRecSources] { { kRecGainDefaultDb[0] }, { kRecGainDefaultDb[1] }, { kRecGainDefaultDb[2] },
+                                                { kRecGainDefaultDb[3] }, { kRecGainDefaultDb[4] } };
 
 private:
     void write (const float* const* chans, int numSamples);

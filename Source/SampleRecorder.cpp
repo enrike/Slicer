@@ -73,6 +73,7 @@ void SampleRecorder::process (const float* outL, const float* outR, int n)
     const float* in0 = inScratch.getReadPointer (0);
     const float* in1 = inScratch.getReadPointer (numIn >= 2 ? 1 : 0);
 
+    const float gain = Decibels::decibelsToGain (gainDb[(int) src].load (std::memory_order_relaxed));
     for (int off = 0; off < n; off += cap)
     {
         const int m = std::min (cap, n - off);
@@ -94,6 +95,7 @@ void SampleRecorder::process (const float* outL, const float* outR, int n)
                 case RecSource::Output:          l = outL[k]; r = outR[k]; break;
                 case RecSource::InputPlusOutput: l = a + outL[k]; r = b + outR[k]; break;
             }
+            l *= gain; r *= gain;
             s0[i] = l; s1[i] = r;
             p0 = std::max (p0, std::abs (l));
             p1 = std::max (p1, std::abs (r));

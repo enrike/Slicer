@@ -43,7 +43,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
   Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
   owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
-- `main` = PR #40. Release v0.4.2 (pitch numbers + Rec WAV without dialog) only when the owner asks.
+- `main` = PR #41. Release v0.4.2 (pitch numbers + Rec WAV without dialog + SAMPLING Gain) only when the owner asks.
 - **"Idle = no repaints" test** (owner, 2026-12-23; in Slicer only: not in the guide, not sent to the other apps
   unless the owner asks), merged in PR #40. SlicerTest section "Idle":
   the editor in a real window, a sample loaded, stopped, Box speed 0, processBlock running; settles 1.5 s, then
@@ -55,6 +55,9 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
+- **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released
+  yet: see DECISIONS "Sampling". Copied from Lauki's implementation (its branch `sampling-gain`). The compact panel got
+  tighter to make room for the row.
 - Asked (2026-12-23): no per-app optimisation rounds for now; a full CPU measurement only before each app's v1.0.
 
 ## Pending / ideas

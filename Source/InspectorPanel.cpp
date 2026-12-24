@@ -144,7 +144,7 @@ public:
                  &hLayers, &layersLbl, &layersCombo, &bounceBadge, &bounceSeg,
                  &hRandom, &rndWhite, &rndBlack, &rndGrey, &rndWhiteGrey, &rndBox, &rndAll,
                  &hNodes, &boxSpeedLbl, &boxSpeed, &boxSpeedVal,
-                 &hSampling, &recMeter, &recBadge, &recSourceLbl, &recSourceCombo, &recStartLbl, &recThreshold, &recStartVal, &recActiveLbl, &recActiveSeg, &recBtn,
+                 &hSampling, &recMeter, &recBadge, &recSourceLbl, &recSourceCombo, &recGainLbl, &recGain, &recGainVal, &recStartLbl, &recThreshold, &recStartVal, &recActiveLbl, &recActiveSeg, &recBtn,
                  &hSettings, &sessionLbl, &sessionCombo, &removeBtn, &saveBtn, &importBtn, &newBtn, &resetBtn,
                  &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR,
                  &gridLbl, &gridCombo, &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn })
@@ -291,6 +291,20 @@ public:
             proc.setRecSource ((slicer::RecSource) (recSourceCombo.getSelectedId() - 1));
         };
         recMeter.setTooltip ("Level of the source (-60 to +6 dBFS). The amber mark is the Start at level");
+        recGainLbl.setText ("Gain");
+        recGainLbl.setTooltip ("Gain of the source before the meter and Start at, one value per source (double-click: default). "
+                               "Slicer output starts at +10 dB, what a layer at the top of the field takes off, so sampling the "
+                               "output again and again keeps the level");
+        recGain.setSliderStyle (juce::Slider::LinearHorizontal);
+        recGain.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        recGain.setWantsKeyboardFocus (false);
+        recGain.setRange (slicer::kRecGainMinDb, slicer::kRecGainMaxDb, 0.1);
+        recGain.setTooltip (recGainLbl.getTooltip());
+        recGain.onValueChange = [this]
+        {
+            if (updating) return;
+            proc.setRecGainDb ((float) recGain.getValue());
+        };
         recStartLbl.setText ("Start at");
         recStartLbl.setTooltip ("Sampling waits until the source reaches this level, so the sample starts with the sound. "
                                 "All the way left: off, sampling starts at once");
@@ -518,6 +532,10 @@ public:
             lastSamplerVersion = sv;
             recSourceCombo.setSelectedId ((int) proc.recSource() + 1, juce::dontSendNotification);
             recSourceCombo.setEnabled (! proc.isSamplerActive());
+            const float gain = proc.recGainDb();
+            recGain.setDoubleClickReturnValue (true, slicer::kRecGainDefaultDb[(int) proc.recSource()]);
+            if (! recGain.isMouseButtonDown()) recGain.setValue (gain, juce::dontSendNotification);
+            recGainVal.setText ((gain > 0.04f ? "+" : "") + juce::String (gain, 1) + " dB");
             const float thr = proc.recThresholdDb();
             if (! recThreshold.isMouseButtonDown()) recThreshold.setValue (thr, juce::dontSendNotification);
             recActiveSeg.setState (proc.recMakeActive);
@@ -536,9 +554,9 @@ public:
         // Compact panel (same reductions as Lauki v0.3.0), so everything fits at the default window size;
         // "compact" (short windows) tightens it a little more.
         const int pad = 6;
-        const int cardPadX = 8, cardPadY = compact ? 6 : 8;
+        const int cardPadX = 8, cardPadY = compact ? 5 : 8;
         const int mt = compact ? 3 : 5, sec = compact ? 6 : 11, gapCards = compact ? 5 : 6;
-        const int rowH = 22, smallH = 20, comboH = compact ? 20 : 22, btnH = compact ? 20 : 22, bigBtnH = compact ? 22 : 24;
+        const int rowH = compact ? 20 : 22, smallH = 20, comboH = compact ? 20 : 22, btnH = compact ? 20 : 22, bigBtnH = compact ? 22 : 24;
 
         cards.clear(); seps.clear(); swatches.clear();
         int y = pad;
@@ -660,8 +678,13 @@ public:
             place (recSourceCombo, row);
             y += comboH + mt;
             row = { x0, y, w, smallH };
+            place (recGainLbl, row.removeFromLeft (52));
+            place (recGainVal, row.removeFromRight (54));
+            place (recGain, row.reduced (4, 0));
+            y += smallH + mt;
+            row = { x0, y, w, smallH };
             place (recStartLbl, row.removeFromLeft (52));
-            place (recStartVal, row.removeFromRight (44));
+            place (recStartVal, row.removeFromRight (54));
             place (recThreshold, row.reduced (4, 0));
             y += smallH + mt;
             row = { x0, y, w, smallH };
@@ -770,8 +793,9 @@ private:
     Badge rateBadge, durBadge, bounceBadge, recBadge;
     RecMeter recMeter;
     TextItem recSourceLbl { lblFont() }, recStartLbl { lblFont() }, recActiveLbl { lblFont() }, recStartVal { mono (10.0f), slate700, juce::Justification::centredRight };
+    TextItem recGainLbl { lblFont() }, recGainVal { mono (10.0f), slate700, juce::Justification::centredRight };
     juce::ComboBox recSourceCombo;
-    juce::Slider recThreshold;
+    juce::Slider recThreshold, recGain;
     StyledButton recBtn { "Sample (R)", StyledButton::danger(), 10.5f };
     TextItem libraryCount, sampleLbl { lblFont() }, revLbl { lblFont() }, invLbl { lblFont() },
              layersLbl { lblFont() }, boxSpeedLbl { lblFont() }, boxSpeedVal { mono (10.0f), slate700, juce::Justification::centredRight },
