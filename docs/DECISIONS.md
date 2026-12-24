@@ -61,9 +61,9 @@ behave the same. Add a line whenever something new is decided.
 - Samples row (same as Lauki): `Load Sample(s)` (dark, no icon, rest of the width) | `delete` | `delete all` (ConfirmButton,
   danger, a quarter of the width each, 6 px gaps). `delete` removes the sample shown in the menu from the library
   (file kept); in Slicer the next one (or the previous) becomes active and playback goes on, none left = stop.
-- Compact right panel (as Lauki v0.3.0): every card fits at the default window size (1280 x 780) without
-  scrolling; a tighter spacing is used only when the normal one does not fit (the Sample and Source menus are
-  then 20 px high, like every 22 px row, and the cards have 5 px above and below; ~1 px to spare at 1280 x 780). Background and
+- Compact right panel (as Lauki v0.3.0): at the default window size (1280 x 780) it fits without scrolling
+  (all but one of the cards that fold may be open); a tighter spacing is used only when the normal one does not fit (the Sample and Source menus are
+  then 20 px high, like every 22 px row, and the cards have 5 px above and below). Background and
   Hide Guides (G) share one row (the colour's hex is the swatch's tooltip); Reverse and Invert Pan share one row
   (no FORWARD / NORMAL badges); the Layers menu sits on the LAYERS & MOVEMENT title row; Scramble in two rows.
 - Selection mark (common rule, ixi-juce-guide §3): a frame separate from the box, never its own border:
@@ -74,9 +74,16 @@ behave the same. Add a line whenever something new is decided.
   Slicer's layers have no sound of their own: all of them play slices of the one active sample, and Reverse is
   global. A layer menu would only hold mute and stop, so the **right-click keeps muting the layer at once** (as
   double-click and the keys 1-8); files dropped anywhere on the window go to the sample library.
-- Shared look (owner, Dec 2026; ixi-juce-guide §3, GrainBox's design review): last card **SETTINGS & SESSIONS**;
+- Shared look (owner, Dec 2026; ixi-juce-guide §3, GrainBox's design review): last cards SESSIONS and SETTINGS (below);
   **Pitch Range** (was "Vertical Pitch Range"), value `-12 to +12 st`; Play / Stop and Hide Panel icons from
   the shared kit (`playIcon`, `stopIcon`, `panelIcon` in UiKit.h, copied from IxiUiKit.h).
+- **Cards that fold** (shared rule from Circles, owner, 2026-12-24; ixi-juce-guide §3): the panel ends with SAMPLING, SESSIONS,
+  SETTINGS (before, SETTINGS & SESSIONS was one card). A click anywhere on the title line, meter and badges included, opens or
+  closes the card. Closed, SAMPLING keeps its meter and state, SESSIONS a badge with the session's name, SETTINGS one with the
+  scale or the grid (none when Off). First time: only SETTINGS open; then plugin state (`openSampling`, `openSessions`,
+  `openSettings`), not sessions; `reset to default` and `new session` leave them alone. A card opened by a click is scrolled into view.
+  The compact spacing is chosen as if every card were open, so that opening one does not move the others' rows. With the three
+  open the panel scrolls at 1280 x 780; with SAMPLING and SETTINGS open it fits (SlicerTest checks it).
 - **Region (Start / End)** as Lauki, from the guide's `templates/ui/RegionEditor.h` (`Source/RegionEditor.h`,
   namespace `ui`): title + `Full` button, 120 bars, 12 px handles, no blue top/bottom lines; a click outside the
   band moves the nearest edge, drag the band to move it, double-click anywhere or Full = 0-100 % (toast);
@@ -84,7 +91,7 @@ behave the same. Add a line whenever something new is decided.
   gesture per drag / Full / double-click; at mouse-up the playheads left outside jump into the region.
 
 ## Sampling (same card as Lauki's)
-- SAMPLING card between Layers & Movement and Settings: title | meter (-60...+6 dBFS, amber mark = Start at) |
+- SAMPLING card between Layers & Movement and SESSIONS: title | meter (-60...+6 dBFS, amber mark = Start at) |
   READY / WAITING / ● REC m:ss.s; Source menu (Input 1, Input 2, Input 1+2, Slicer output, Input + Slicer output);
   Start at slider (all the way left = off); button "● Sample (R)" / "■ Stop (R)" (blinks) / "Waiting… (R to cancel)".
   Instead of Lauki's "Into selected pad": a "Make it the active sample" OFF/ON row (default ON): ON = the new
@@ -117,7 +124,7 @@ behave the same. Add a line whenever something new is decided.
 - Samples: absolute path, else looked for by name next to the session file; missing ones are
   reported. Same files already loaded → no reload.
 - The list and the selected session are saved in the plugin/app state.
-- Layout: row 1 `Session [combo][×][Save][Import]`; row 2 `[new session] ... [reset to default]`
+- Layout: row 1 `Session [combo][×][Save][Import]`; row 2 `[new session]`; `reset to default` is the last row of SETTINGS
   (sizes in the Slicer InspectorPanel). Combo texts "No sessions" / "None selected".
 - Picking the current session again reloads it. × removes it from the list (file kept, no
   confirmation), enabled whenever a session is selected. Import: multi-select, only the

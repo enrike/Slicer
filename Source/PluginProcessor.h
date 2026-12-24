@@ -246,6 +246,8 @@ public:
     juce::File nextRecordingFile() const;
     juce::File recordingsDir;                           // tests: overrides ~/Music/Slicer/recordings
     bool recMakeActive = true;                          // "Make it the active sample"; off = only added to the list
+    enum FoldCard { kSamplingCard, kSessionsCard, kSettingsCard, kNumFoldCards };
+    std::array<bool, kNumFoldCards> cardOpen { false, false, true };   // side panel cards that fold: plugin state, not sessions
     std::atomic<int> samplerVersion { 0 };              // bumped when the source / threshold / state change
 
     //==============================================================================
