@@ -837,7 +837,7 @@ public:
             place (recGainLbl, row.removeFromLeft (52));
             place (recGainVal, row.removeFromRight (54));
             place (recGain, row.reduced (4, 0));
-            y += smallH + mt;
+            y += smallH + 1;   // slider rows are 1 px apart (ixi-juce-guide §3 "Side panel measures")
             row = { x0, y, w, smallH };
             place (recStartLbl, row.removeFromLeft (52));
             place (recStartVal, row.removeFromRight (54));

@@ -286,6 +286,13 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
            "a click on the title line opens SESSIONS and hides its badge");
     click (*heads[P::kSamplingCard]);
     shot ("fold-open.png");
+    auto slider = [&] (double min)
+    {
+        return find (*panel, [&] (juce::Component& c) { auto* s = dynamic_cast<juce::Slider*> (&c); return s != nullptr && s->isVisible() && juce::exactlyEqual (s->getMinimum(), min); });
+    };
+    auto* gain = slider (slicer::kRecGainMinDb);
+    auto* startAt = slider (slicer::kRecThresholdOff);
+    check (gain != nullptr && startAt != nullptr && startAt->getY() == gain->getBottom() + 1, "SAMPLING: the Gain and Start at rows are 1 px apart");
     click (*heads[P::kSessionsCard]);
     click (*heads[P::kSamplingCard]);
     check (! save->isVisible() && heads[2]->getY() == y, "clicking again closes them");
