@@ -235,6 +235,8 @@ public:
     void setRecSource (slicer::RecSource s);            // ignored while sampling (the file's channels depend on it)
     float recThresholdDb() const                        { return recorder.thresholdDb.load(); }
     void setRecThresholdDb (float db);                  // slicer::kRecThresholdOff = start at once
+    float recGainDb() const                             { return recorder.gainDb[(int) recSource()].load(); }   // of the current source
+    void setRecGainDb (float db);
     bool isSamplerActive() const                        { return recorder.getState() != slicer::SampleRecorder::State::Idle; }
     void toggleSampler();
     void startSampler();

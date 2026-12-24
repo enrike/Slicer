@@ -685,9 +685,94 @@ int main (int argc, char** argv)
                    && std::abs (sp->getActiveSample()->getDurationSeconds() - slicer::kRecMaxSeconds) < 0.001,
                "at the limit it stops by itself and loads the sample");
 
+        // Gain: one value per source, applied before the meter and to what is written
+        {
+            check (std::abs (sp->recorder.gainDb[(int) slicer::RecSource::Output].load() - 10.0f) < 1e-4f
+                       && std::abs (sp->recorder.gainDb[(int) slicer::RecSource::InputPlusOutput].load() - 10.0f) < 1e-4f
+                       && std::abs (sp->recorder.gainDb[(int) slicer::RecSource::Input1].load()) < 1e-4f,
+                   "Gain defaults: 0 dB for the inputs, +10 dB for the sources with Slicer's output");
+            sp->setRecSource (slicer::RecSource::Input1);
+            sp->setRecGainDb (6.0f);
+            float l = 0, r = 0;
+            sp->recorder.takePeaks (l, r);
+            renderInput (4, 0.1f);
+            sp->recorder.takePeaks (l, r);
+            check (std::abs (l - 0.1f * juce::Decibels::decibelsToGain (6.0f)) < 0.002f, "the meter shows the level with the Gain (" + juce::String (l, 3) + ")");
+            sp->setRecThresholdDb (-16.0f);      // 0.1 = -20 dB: only the Gain takes it over Start at
+            sp->startSampler();
+            renderInput (10, 0.1f);
+            check (sp->recorder.getState() == slicer::SampleRecorder::State::Recording, "Start at works on the level with the Gain");
+            const auto file = recDir.getChildFile ("rec-005.wav");
+            sp->recMakeActive = false;
+            sp->stopSampler();
+            waitFor ([&] { return ! sp->isLoadingSamples() && libSize() == 5; });
+            const float recorded = libSize() == 5 ? sp->getLibrary()[4]->buffer.getMagnitude (0, 0, sp->getLibrary()[4]->buffer.getNumSamples()) : 0.0f;
+            check (std::abs (recorded - 0.1f * juce::Decibels::decibelsToGain (6.0f)) < 0.002f, "the recording has the Gain (" + juce::String (recorded, 3) + ")");
+            sp->removeSample (4);
+            file.deleteFile();
+            sp->recMakeActive = true;
+            sp->setRecThresholdDb (slicer::kRecThresholdOff);
+        }
+
+        // shared rule (ixi-juce-guide §6): sampling the output into the layer that plays it, four times in a row,
+        // keeps the level within 1 dB
+        {
+            const int n = 2 * 48000;
+            juce::AudioBuffer<float> chord (2, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const double w = juce::MathConstants<double>::twoPi * i / 48000.0;
+                const float v = (float) (0.2 * (std::sin (w * 220) + std::sin (w * 277) + std::sin (w * 330)));
+                chord.setSample (0, i, v);
+                chord.setSample (1, i, v);
+            }
+            const auto file = outDir.getChildFile ("chord.wav");
+            file.deleteFile();
+            {
+                std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (file);
+                auto w = juce::WavAudioFormat().createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
+                w->writeFromAudioSampleBuffer (chord, 0, n);
+            }
+            auto lp = std::make_unique<SlicerAudioProcessor>();
+            lp->recordingsDir = outDir.getChildFile ("gain-recordings");
+            lp->recordingsDir.deleteRecursively();
+            lp->prepareToPlay (48000.0, 512);
+            lp->loadSampleFiles ({ file });
+            waitFor ([&] { return lp->getActiveSample() != nullptr && ! lp->isLoadingSamples(); });
+            lp->setParam ("layers", 1.0f);
+            lp->boxes[0].x = 0.5f;
+            lp->boxes[0].y = 0.0f;
+            lp->setRecSource (slicer::RecSource::Output);
+            lp->setParam ("play", 1.0f);
+            auto rmsDb = [&]
+            {
+                const auto s = lp->getActiveSample();
+                return s != nullptr ? juce::Decibels::gainToDecibels (s->buffer.getRMSLevel (0, 0, s->buffer.getNumSamples())) : -100.0f;
+            };
+            const float first = rmsDb();
+            juce::AudioBuffer<float> o;
+            bool allLoaded = true;
+            for (int pass = 0; pass < 4; ++pass)
+            {
+                render (*lp, o, 40);
+                lp->startSampler();
+                for (int k = 0; k < 7; ++k) { render (*lp, o, 30); juce::Thread::sleep (8); }   // the writer thread keeps up
+                const auto before = lp->getActiveSample();
+                lp->stopSampler();
+                waitFor ([&] { return ! lp->isLoadingSamples() && lp->getActiveSample() != before; });
+                allLoaded = allLoaded && lp->getActiveSample() != before;
+            }
+            const float last = rmsDb();
+            check (allLoaded && std::abs (last - first) < 1.0f, "Slicer output sampled four times in a row keeps its level ("
+                       + juce::String (first, 1) + " -> " + juce::String (last, 1) + " dB)");
+            lp->setParam ("play", 0.0f);
+            lp->recordingsDir.deleteRecursively();
+        }
+
         // the card's settings are in the plugin state, not in sessions
         sp->setRecSource (slicer::RecSource::Input2);
         sp->setRecThresholdDb (-20.0f);
+        sp->setRecGainDb (-3.5f);
         sp->recMakeActive = false;
         juce::MemoryBlock st;
         sp->getStateInformation (st);
@@ -695,6 +780,10 @@ int main (int argc, char** argv)
         back->setStateInformation (st.getData(), (int) st.getSize());
         check (back->recSource() == slicer::RecSource::Input2 && std::abs (back->recThresholdDb() + 20.0f) < 1e-4f
                    && ! back->recMakeActive, "source, Start at and Make it the active sample survive save / restore of the state");
+        check (std::abs (back->recGainDb() + 3.5f) < 1e-4f
+                   && std::abs (back->recorder.gainDb[(int) slicer::RecSource::Input1].load() - 6.0f) < 1e-4f
+                   && std::abs (back->recorder.gainDb[(int) slicer::RecSource::Output].load() - 10.0f) < 1e-4f,
+               "the Gain of every source survives save / restore of the state");
         check (! sp->snapshotSession().hasProperty ("recSource"), "sessions do not carry the sampling settings");
         waitFor ([&] { return ! back->isLoadingSamples(); });
 

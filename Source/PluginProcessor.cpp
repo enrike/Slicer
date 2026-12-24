@@ -1196,6 +1196,12 @@ void SlicerAudioProcessor::setRecThresholdDb (float db)
     ++samplerVersion;
 }
 
+void SlicerAudioProcessor::setRecGainDb (float db)
+{
+    recorder.gainDb[(int) recSource()] = juce::jlimit (slicer::kRecGainMinDb, slicer::kRecGainMaxDb, std::round (db * 10.0f) / 10.0f);
+    ++samplerVersion;
+}
+
 void SlicerAudioProcessor::toggleSampler()
 {
     if (isSamplerActive()) stopSampler(); else startSampler();
@@ -1271,6 +1277,8 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
     // SAMPLING card settings: plugin state only, not sessions (same as Lauki)
     state.setProperty ("recSource", slicer::kRecSourceIds[(int) recSource()], nullptr);
     state.setProperty ("recThreshold", recThresholdDb(), nullptr);
+    for (int i = 0; i < slicer::kNumRecSources; ++i)
+        state.setProperty ("recGain_" + juce::String (slicer::kRecSourceIds[i]), recorder.gainDb[i].load(), nullptr);
     state.setProperty ("recMakeActive", recMakeActive, nullptr);
 
     {
@@ -1345,6 +1353,10 @@ void SlicerAudioProcessor::readState (const void* data, int sizeInBytes)
     }
     recorder.thresholdDb = juce::jlimit (slicer::kRecThresholdOff, 0.0f,
                                          (float) (double) state.getProperty ("recThreshold", slicer::kRecThresholdOff));
+    for (int i = 0; i < slicer::kNumRecSources; ++i)
+        recorder.gainDb[i] = juce::jlimit (slicer::kRecGainMinDb, slicer::kRecGainMaxDb,
+                                           (float) (double) state.getProperty ("recGain_" + juce::String (slicer::kRecSourceIds[i]),
+                                                                               slicer::kRecGainDefaultDb[i]));
     recMakeActive = (bool) state.getProperty ("recMakeActive", true);
     ++samplerVersion;
 

@@ -53,7 +53,7 @@ behave the same. Add a line whenever something new is decided.
   (file kept); in Slicer the next one (or the previous) becomes active and playback goes on, none left = stop.
 - Compact right panel (as Lauki v0.3.0): every card fits at the default window size (1280 x 780) without
   scrolling; a tighter spacing is used only when the normal one does not fit (the Sample and Source menus are
-  then 20 px high; 2 px to spare at 1280 x 780). Background and
+  then 20 px high, like every 22 px row, and the cards have 5 px above and below; ~1 px to spare at 1280 x 780). Background and
   Hide Guides (G) share one row (the colour's hex is the swatch's tooltip); Reverse and Invert Pan share one row
   (no FORWARD / NORMAL badges); the Layers menu sits on the LAYERS & MOVEMENT title row; Scramble in two rows.
 - Selection mark (common rule, ixi-juce-guide §3): a frame separate from the box, never its own border:
@@ -79,6 +79,12 @@ behave the same. Add a line whenever something new is decided.
   Start at slider (all the way left = off); button "● Sample (R)" / "■ Stop (R)" (blinks) / "Waiting… (R to cancel)".
   Instead of Lauki's "Into selected pad": a "Make it the active sample" OFF/ON row (default ON): ON = the new
   sample becomes the active one; OFF = only added to the list (active anyway if there was none). Plugin state.
+- **Gain** (shared rule from Circles, owner, 2026-12-24; ixi-juce-guide §6): slider under Source, -24..+24 dB, step 0.1,
+  double-click = default, one value per source, applied before the meter and Start at; plugin state (`recGain_<source id>`,
+  as Lauki). Inputs 0 dB; "Slicer output" and "Input + Slicer output" **+10.0 dB**, the loss measured with one layer at the
+  top of the field, pan centre and default master (0.45 = -6.9, master -3.1): sampled four times in a row it keeps the level
+  (SlicerTest). With the 8 default layers the loss changes with the sound and the pass (4 to 10 dB measured), so no fixed value
+  is exact and the level can rise: the user lowers the Gain.
 - Shortcut **R** in every app (Lauki had it first; ixi-juce-guide §3). Scramble Layers moved from R to **L**
   (L = Layers, next to N = Nodes). Rec WAV in the top bar stays as it is.
 - Files: `~/Music/Slicer/recordings/rec-NNN.wav`, 32-bit float, max 1 minute; loaded like an imported file, so

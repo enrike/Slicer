@@ -55,6 +55,9 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
+- **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), branch `sampling-gain`, pushed, not merged
+  yet: see DECISIONS "Sampling". Copied from Lauki's implementation (its branch `sampling-gain`). The compact panel got
+  tighter to make room for the row.
 - Asked (2026-12-23): no per-app optimisation rounds for now; a full CPU measurement only before each app's v1.0.
 
 ## Pending / ideas
