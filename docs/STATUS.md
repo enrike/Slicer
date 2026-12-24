@@ -55,7 +55,17 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
-- **Background image** (owner, 2026-12-24; guide §3, first in Circles), local branch `background-image`, not pushed yet: see DECISIONS.
+- **Background image** (owner, 2026-12-24; guide §3, first in Circles), branch `background-image`, finished, all tests pass, not merged; the owner has not
+  tried a build of it yet: see DECISIONS.
+- **Next, asked for by messages from the guide, Lauki and Circles sessions (2026-12-24); confirm with the owner first**, in this order:
+  1. The Gain and Start at sliders in SAMPLING closer together: 1 px between slider rows (guide §3 "Side panel measures"). A commit apart.
+  2. Copy "The common line comes first" from the guide's `templates/CLAUDE.md` to CLAUDE.md (only the guide's session edits the guide;
+     proposals go to it), and write here with which guide commit Slicer is up to date. Not reviewed yet beyond d110f38, except for these points.
+  3. Own session code -> the guide's `templates/session/SessionStore.h` + `SessionRow.h`, copied unchanged (guide §5 "One session code"),
+     in a commit of its own, with a test that opens a state written by v0.4.1. `setNewSessionTooltip`: new session also removes the
+     samples. Check that it can keep the background images out of the XML (`appendImages`, `prepareSessionImage`); if not, propose the
+     change to the guide's session.
+  4. Then the presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets`; the owner listens before the merge.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released
