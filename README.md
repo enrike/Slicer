@@ -107,7 +107,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 | `Source/PluginProcessor.*` | Audio engine (8 looping voices = `AudioBufferSourceNode` + `StereoPannerNode`), parameters, sample library, JSON sessions, WAV recording, Sampling, plugin state |
 | `Source/SampleRecorder.*` | Sampling recorder (input / output into `Music/Slicer/recordings/rec-NNN.wav`), same as Lauki's |
 | `Source/FieldComponent.*` | The 2D control field (canvas): layers, nodes, links, guides, marquee, HUD |
-| `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Settings & Sessions |
+| `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Sessions / Settings (the last three fold) |
 | `Source/Widgets.*` | VU meter, pitch range |
 | `Source/RegionEditor.h` | Region (Start / End) editor, the shared ixi template |
 | `Source/PluginEditor.*` | Top bar, layout, shortcuts, file dialogs, sessions |
@@ -124,7 +124,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
   Switching sessions never starts or stops playback: while the new samples load the old one keeps playing, then
   the library is swapped in one go.
 * The session list and the current session are saved with the plugin state (DAW project) and with the standalone
-  app, so they are still there when it is reopened. "reset to default" (Session section) restores the default state
+  app, so they are still there when it is reopened. "reset to default" (SETTINGS card) restores the default state
   but keeps the samples and the list.
 * Choosing the session that is already selected in the list reloads it (handy to go back to it after changing
   things). Suggested file names start with `slicer-`, and sessions whose `"app"` is another app (e.g. Lauki) are
@@ -133,7 +133,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 * The "x" next to the session list removes the selected session from the list (the file is not deleted), and
   "new session" starts from scratch: it removes the loaded samples and goes back to the default settings.
 * The standalone "Options" menu only has the audio/MIDI settings (custom `Source/StandaloneApp.cpp`); saving,
-  loading and resetting is done in the Session section.
+  loading and resetting is done in the SESSIONS and SETTINGS cards.
 * On Linux the standalone app uses JACK (also PipeWire's JACK) the first time it finds a JACK server running, so it
   shows up as one client with its inputs and outputs; a device chosen later in Audio/MIDI Settings always wins.
 * Sampling (not in the web version): the standalone app opens the sound card's inputs for it; as a plugin the

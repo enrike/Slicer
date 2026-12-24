@@ -1245,6 +1245,8 @@ void SlicerAudioProcessor::checkSamplerLimit()
 
 //==============================================================================
 // Plugin state = session JSON + sample library file paths
+static const char* const kFoldIds[] = { "openSampling", "openSessions", "openSettings" };   // FoldCard order
+
 void SlicerAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     const auto mmLock = lockMessageThreadIfNeeded();
@@ -1280,6 +1282,8 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
     for (int i = 0; i < slicer::kNumRecSources; ++i)
         state.setProperty ("recGain_" + juce::String (slicer::kRecSourceIds[i]), recorder.gainDb[i].load(), nullptr);
     state.setProperty ("recMakeActive", recMakeActive, nullptr);
+    for (int i = 0; i < kNumFoldCards; ++i)
+        state.setProperty (kFoldIds[i], cardOpen[(size_t) i], nullptr);
 
     {
         const juce::ScopedLock sl (sessionsLock);
@@ -1358,6 +1362,8 @@ void SlicerAudioProcessor::readState (const void* data, int sizeInBytes)
                                            (float) (double) state.getProperty ("recGain_" + juce::String (slicer::kRecSourceIds[i]),
                                                                                slicer::kRecGainDefaultDb[i]));
     recMakeActive = (bool) state.getProperty ("recMakeActive", true);
+    for (int i = 0; i < kNumFoldCards; ++i)
+        cardOpen[(size_t) i] = (bool) state.getProperty (kFoldIds[i], i == kSettingsCard);
     ++samplerVersion;
 
     if (state.hasProperty ("sessions"))

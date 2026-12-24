@@ -230,6 +230,81 @@ static int runBenchmark (const juce::File& outDir, float realSpeed, int fps)
     return 0;
 }
 
+/** Cards that fold (ixi-juce-guide §3): SAMPLING, SESSIONS, SETTINGS. Leaves the grid Off and no sampling state changed. */
+static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel, const juce::File& outDir)
+{
+    using P = SlicerAudioProcessor;
+    if (panel == nullptr) { check (false, "the editor has a side panel"); return; }
+    std::function<juce::Component* (juce::Component&, const std::function<bool (juce::Component&)>&)> find
+        = [&] (juce::Component& c, const std::function<bool (juce::Component&)>& is) -> juce::Component*
+    {
+        if (is (c)) return &c;
+        for (auto* ch : c.getChildren())
+            if (auto* f = find (*ch, is)) return f;
+        return nullptr;
+    };
+    auto button = [&] (const juce::String& text)
+    {
+        return find (*panel, [&] (juce::Component& c) { auto* b = dynamic_cast<juce::Button*> (&c); return b != nullptr && b->getButtonText() == text; });
+    };
+    auto badge = [&] (const juce::String& text)
+    {
+        auto* b = find (*panel, [&] (juce::Component& c) { auto* x = dynamic_cast<ui::Badge*> (&c); return x != nullptr && x->isVisible() && x->getText() == text; });
+        return b != nullptr;
+    };
+    juce::Component* heads[P::kNumFoldCards];
+    const char* names[] = { "SAMPLING", "SESSIONS", "SETTINGS" };
+    for (int i = 0; i < P::kNumFoldCards; ++i)
+        heads[i] = find (*panel, [&] (juce::Component& c) { return c.getName() == names[i]; });
+    if (heads[0] == nullptr || heads[1] == nullptr || heads[2] == nullptr) { check (false, "the three cards that fold"); return; }
+    auto click = [&] (juce::Component& c)
+    {
+        const auto at = c.getLocalBounds().toFloat().getCentre();
+        const auto now = juce::Time::getCurrentTime();
+        c.mouseUp (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, at, now, 1, false));
+    };
+    auto shot = [&] (const char* name)
+    {
+        auto f = outDir.getChildFile (name);
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (panel->createComponentSnapshot (panel->getLocalBounds(), true, 2.0f), os);
+    };
+    auto* save = button ("Save");
+    auto* reset = button ("reset to default");
+    check (heads[0]->getY() < heads[1]->getY() && heads[1]->getY() < heads[2]->getY(), "the panel ends with SAMPLING, SESSIONS, SETTINGS");
+    check (save != nullptr && ! save->isVisible() && reset != nullptr && reset->isVisible() && panel->fitsWithoutScrolling(),
+           "SESSIONS closed, SETTINGS open: only its controls are there");
+    check (badge ("No sessions"), "closed, SESSIONS tells that there are no sessions");
+    shot ("fold-first.png");
+
+    const int y = heads[2]->getY();
+    click (*heads[P::kSessionsCard]);
+    check (proc.cardOpen[P::kSessionsCard] && save->isVisible() && heads[2]->getY() > y && ! badge ("No sessions"),
+           "a click on the title line opens SESSIONS and hides its badge");
+    click (*heads[P::kSamplingCard]);
+    shot ("fold-open.png");
+    click (*heads[P::kSessionsCard]);
+    click (*heads[P::kSamplingCard]);
+    check (! save->isVisible() && heads[2]->getY() == y, "clicking again closes them");
+
+    panel->setSessions ({ "a very long session name that can not fit in the title line of the card" }, 0);
+    auto* cut = find (*panel, [] (juce::Component& c) { auto* b = dynamic_cast<ui::Badge*> (&c); return b != nullptr && b->isVisible() && b->getText().startsWith ("a very long"); });
+    check (cut != nullptr && static_cast<ui::Badge*> (cut)->getText().endsWith (juce::String::fromUTF8 ("\xe2\x80\xa6"))
+               && cut->getX() >= heads[1]->getX() + 70 && cut->getRight() == heads[1]->getRight(), "closed, SESSIONS shows the session's name, cut to fit");
+    click (*heads[P::kSettingsCard]);
+    check (! reset->isVisible() && ! badge ("Off"), "closed, SETTINGS tells nothing with the grid Off");
+    proc.setParam ("pitchGrid", 2.0f);
+    panel->refresh();
+    check (badge (slicer::kScales[proc.getModelParams().scale].name), "... and the scale with the Scale grid");
+    shot ("fold-closed.png");
+    proc.setParam ("pitchGrid", 0.0f);
+    panel->setSessions ({}, -1);
+    proc.cardOpen = { false, false, true };      // e.g. a restored state
+    panel->refresh();
+    check (reset->isVisible() && heads[2]->getY() == y, "the panel follows a restored state");
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -784,6 +859,16 @@ int main (int argc, char** argv)
                    && std::abs (back->recorder.gainDb[(int) slicer::RecSource::Input1].load() - 6.0f) < 1e-4f
                    && std::abs (back->recorder.gainDb[(int) slicer::RecSource::Output].load() - 10.0f) < 1e-4f,
                "the Gain of every source survives save / restore of the state");
+        {
+            SlicerAudioProcessor a, b;
+            check (! a.cardOpen[0] && ! a.cardOpen[1] && a.cardOpen[2], "first time: SAMPLING and SESSIONS closed, SETTINGS open");
+            a.cardOpen = { true, true, false };
+            juce::MemoryBlock foldState;
+            a.getStateInformation (foldState);
+            b.setStateInformation (foldState.getData(), (int) foldState.getSize());
+            check (b.cardOpen == a.cardOpen, "the open cards survive save / restore of the state");
+            check (! juce::JSON::toString (a.snapshotSession()).contains ("openS"), "sessions do not carry the open cards");
+        }
         check (! sp->snapshotSession().hasProperty ("recSource"), "sessions do not carry the sampling settings");
         waitFor ([&] { return ! back->isLoadingSamples(); });
 
@@ -799,7 +884,10 @@ int main (int argc, char** argv)
         InspectorPanel* panel = nullptr;
         for (auto* c : ed->getChildren())
             if ((panel = dynamic_cast<InspectorPanel*> (c)) != nullptr) break;
-        check (panel != nullptr && panel->fitsWithoutScrolling(), "the right panel fits at the default size (1280 x 780) without scrolling");
+        testFoldingCards (*sp, panel, outDir);
+        sp->cardOpen = { true, false, true };
+        if (panel != nullptr) panel->refresh();
+        check (panel != nullptr && panel->fitsWithoutScrolling(), "the right panel fits at the default size (1280 x 780) with SAMPLING and SETTINGS open");
         if (panel != nullptr) { renderInput (4, 0.0f); panel->tickSampler(); }
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         auto shot = outDir.getChildFile ("sampling.png");
