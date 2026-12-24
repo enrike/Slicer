@@ -71,6 +71,7 @@ private:
     void removeSession (int index);
     void rebuildSessionList (const juce::String& selectKey);
     void chooseBackground (juce::Component& anchor);
+    void chooseImage();
     void onEngineBadgeClicked();
 
     SlicerAudioProcessor& proc;

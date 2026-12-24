@@ -87,6 +87,8 @@ float render (SlicerAudioProcessor& p, juce::AudioBuffer<float>& out, int blocks
 
 /** Holds the editor in a real window and counts every paint of it while `counting` is on, with the
     components that were painted (so a failure names the culprit). */
+bool waitFor2 (std::function<bool()> cond) { waitFor (cond); return cond(); }
+
 struct PaintProbe : juce::Component
 {
     explicit PaintProbe (juce::AudioProcessorEditor* ed) : editor (ed)
@@ -303,6 +305,204 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     proc.cardOpen = { false, false, true };      // e.g. a restored state
     panel->refresh();
     check (reset->isVisible() && heads[2]->getY() == y, "the panel follows a restored state");
+}
+
+/** Background image (ixi-juce-guide §3): the copy, the sessions, the state, the panel and the field. */
+static void testBackgroundImage (const juce::File& outDir)
+{
+    using slicer::FieldImage;
+    using P = SlicerAudioProcessor;
+    auto dir = outDir.getChildFile ("images");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    auto write = [&] (const juce::Image& im, const juce::String& name)
+    {
+        auto f = dir.getChildFile (name);
+        juce::FileOutputStream os (f);
+        if (f.hasFileExtension ("png")) juce::PNGImageFormat().writeImageToStream (im, os);
+        else { juce::JPEGImageFormat j; j.setQuality (0.95f); j.writeImageToStream (im, os); }
+        return f;
+    };
+    auto near = [] (juce::Colour a, juce::Colour b, int by = 12)
+    {
+        return std::abs (a.getRed() - b.getRed()) <= by && std::abs (a.getGreen() - b.getGreen()) <= by && std::abs (a.getBlue() - b.getBlue()) <= by;
+    };
+    // left half red, right half blue
+    auto halves = [] (int w, int h)
+    {
+        juce::Image im (juce::Image::RGB, w, h, true);
+        juce::Graphics g (im);
+        g.fillAll (juce::Colours::red);
+        g.setColour (juce::Colours::blue);
+        g.fillRect (w / 2, 0, w - w / 2, h);
+        return im;
+    };
+    const auto wide = write (halves (4000, 1000), "wide.png");
+    const auto copy = FieldImage::fromFile (wide);
+    check (copy != nullptr && copy->image.getWidth() == 1600 && copy->image.getHeight() == 400 && copy->data.startsWith ("data:image/jpeg;base64,")
+               && copy->name == "wide.png" && near (copy->image.getPixelAt (100, 200), juce::Colours::red) && near (copy->image.getPixelAt (1500, 200), juce::Colours::blue),
+           "an image is copied to 1600 px at most, as JPEG");
+    {
+        juce::Image holes (juce::Image::ARGB, 200, 100, true);
+        holes.setPixelAt (10, 10, juce::Colours::red);
+        const auto png = FieldImage::fromFile (write (holes, "holes.png"));
+        check (png != nullptr && png->data.startsWith ("data:image/png;base64,") && png->image.getPixelAt (50, 50).getAlpha() == 0, "a transparent one stays PNG");
+
+        juce::Image noise (juce::Image::RGB, 2400, 2400, false);
+        juce::Random r (1);
+        {
+            juce::Image::BitmapData b (noise, juce::Image::BitmapData::writeOnly);
+            for (int y = 0; y < b.height; ++y) for (int x = 0; x < b.width * b.pixelStride; ++x) b.getLinePointer (y)[x] = (juce::uint8) r.nextInt (256);
+        }
+        const auto big = FieldImage::fromFile (write (noise, "noise.jpg"));
+        check (big != nullptr && big->data.length() <= FieldImage::kMaxChars && big->image.getWidth() < 1600,
+               "a heavy one is made smaller until it fits (" + juce::String (big ? big->data.length() : 0) + " characters)");
+
+        // thin lines, like a stave, survive a big reduction
+        juce::Image stave (juce::Image::RGB, 400, 4000, false);
+        {
+            juce::Graphics g (stave);
+            g.fillAll (juce::Colours::white);
+            g.setColour (juce::Colours::black);
+            for (int y = 20; y < 4000; y += 40) g.fillRect (0, y, 400, 2);
+        }
+        const auto small = slicer::resample (stave, stave.getBounds().toDouble(), 40, 400);
+        int seen = 0;
+        for (int y = 2; y < 400; y += 4) if (std::min ({ small.getPixelAt (20, y - 1).getBrightness(), small.getPixelAt (20, y).getBrightness(), small.getPixelAt (20, y + 1).getBrightness() }) < 0.95f) ++seen;
+        check (seen >= 98, "thin lines survive a reduction to a tenth (" + juce::String (seen) + " of 100)");
+
+        // a phone photo: EXIF orientation 6 (turn it 90 degrees clockwise)
+        juce::MemoryBlock jpg;
+        write (halves (300, 200), "plain.jpg").loadFileAsData (jpg);
+        const juce::uint8 exif[] = { 0xff, 0xe1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0 };
+        jpg.insert (exif, sizeof (exif), 2);
+        const auto turned = dir.getChildFile ("phone.jpg");
+        turned.replaceWithData (jpg.getData(), jpg.getSize());
+        const auto up = FieldImage::fromFile (turned);
+        check (up != nullptr && up->image.getWidth() == 200 && up->image.getHeight() == 300 && near (up->image.getPixelAt (100, 40), juce::Colours::red)
+                   && near (up->image.getPixelAt (100, 260), juce::Colours::blue), "a photo is turned as its EXIF says");
+    }
+
+    auto p = std::make_unique<P>();
+    p->prepareToPlay (48000.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+    ed->setSize (1280, 780);
+    InspectorPanel* panel = nullptr;
+    FieldComponent* field = nullptr;
+    for (auto* c : ed->getChildren())
+    {
+        if (auto* x = dynamic_cast<InspectorPanel*> (c)) panel = x;
+        if (auto* x = dynamic_cast<FieldComponent*> (c)) field = x;
+    }
+    std::function<juce::Component* (juce::Component&, const juce::String&)> find = [&] (juce::Component& c, const juce::String& start) -> juce::Component*
+    {
+        if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->isVisible() && b->getButtonText().startsWith (start)) return b;
+        for (auto* ch : c.getChildren()) if (auto* f = find (*ch, start)) return f;
+        return nullptr;
+    };
+    if (panel == nullptr || field == nullptr) { check (false, "the editor has a panel and a field"); return; }
+    auto shoot = [&] { waitFor ([] { return false; }, 80); field->tick(); return field->createComponentSnapshot (field->getLocalBounds(), true, 1.0f); };
+    check (find (*panel, "Load Image") != nullptr, "SETTINGS has Load Image");
+
+    // dropped on the window
+    auto* target = dynamic_cast<juce::FileDragAndDropTarget*> (ed.get());
+    target->filesDropped ({ wide.getFullPathName() }, 10, 10);
+    check (waitFor2 ([&] { p->takeNewImage(); return p->ui.image != nullptr; }) && p->getLibrary().isEmpty() && p->getStatus() == "Background image: wide.png"
+               && std::abs (p->ui.imageAmount - 0.35f) < 1e-6f && ! p->ui.imageCrop, "an image dropped on the window is the background, at 35 % and stretched");
+    panel->refresh();
+    check (find (*panel, "wide.png") != nullptr && find (*panel, "Load Image") == nullptr && panel->fitsWithoutScrolling(), "the panel shows its name, Amount and Fit, and fits at 1280 x 780");
+    {
+        auto shot = outDir.getChildFile ("image.png");
+        shot.deleteFile();
+        juce::FileOutputStream os (shot);
+        juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f), os);
+    }
+
+    // the field: an empty corner of it (guides off, no slices there)
+    p->ui.guides = false;
+    p->setParam ("node0x", 0.5f); p->setParam ("node1x", 0.1f);
+    const int W = field->getWidth(), H = field->getHeight();
+    auto at = [&] (const juce::Image& im, double x) { return im.getPixelAt ((int) (x * W), H - 3); };
+    p->ui.imageAmount = 1.0f;
+    auto im = shoot();
+    int blueRows = 0;                // on the right, where no slice covers it
+    for (int y = 0; y < H; ++y) blueRows += near (im.getPixelAt ((int) (0.98 * W), y), juce::Colours::blue) ? 1 : 0;
+    check (near (at (im, 0.02), juce::Colours::red) && blueRows > H / 9, "the field shows the image at 100 %");
+    p->ui.imageAmount = 0.35f;
+    im = shoot();
+    check (near (at (im, 0.02), p->ui.background.interpolatedWith (juce::Colours::red, 0.35f)), "... mixed with the background colour at 35 %");
+    p->ui.imageAmount = 0.0f;
+    im = shoot();
+    check (near (at (im, 0.02), p->ui.background, 2), "... and not at all at 0 %");
+
+    // Fit: green edges that Crop leaves out (the image is wider than the field)
+    juce::Image edges = halves (1600, 400);
+    { juce::Graphics g (edges); g.setColour (juce::Colours::lime); g.fillRect (0, 0, 160, 400); }
+    p->loadFieldImage (write (edges, "edges.png"));
+    check (waitFor2 ([&] { p->takeNewImage(); return p->ui.image != nullptr && p->ui.image->name == "edges.png"; }) && p->ui.imageAmount < 0.01f, "another image keeps Amount and Fit");
+    p->ui.imageAmount = 1.0f;
+    im = shoot();
+    const bool stretched = near (at (im, 0.02), juce::Colours::lime);
+    p->ui.imageCrop = true;
+    im = shoot();
+    check (stretched && near (at (im, 0.02), juce::Colours::red), "Stretch shows the whole image, Crop cuts its sides");
+
+    // one that cannot be read leaves it
+    auto bad = dir.getChildFile ("bad.png");
+    bad.replaceWithText ("not an image");
+    p->loadFieldImage (bad);
+    check (waitFor2 ([&] { p->takeNewImage(); return p->getStatus() == "Could not read the image bad.png"; }) && p->ui.image->name == "edges.png", "a broken file leaves the image there was");
+    {
+        // a header that claims a huge size is refused before decoding
+        juce::MemoryBlock png;
+        wide.loadFileAsData (png);
+        const juce::uint8 huge[] = { 0, 1, 0, 0, 0, 1, 0, 0 };
+        png.copyFrom (huge, 16, 8);
+        auto f = dir.getChildFile ("huge.png");
+        f.replaceWithData (png.getData(), png.getSize());
+        check (FieldImage::fromFile (f) == nullptr, "a header claiming a huge size is refused");
+    }
+
+    // sessions carry the copy
+    p->ui.imageAmount = 0.5f;
+    const auto session = p->snapshotSession();
+    const auto text = juce::JSON::toString (session);
+    P q;
+    check (q.applySession (juce::JSON::parse (text)) && q.ui.image != nullptr && q.ui.image->name == "edges.png" && q.ui.image->id == p->ui.image->id
+               && q.ui.imageCrop && std::abs (q.ui.imageAmount - 0.5f) < 1e-4f && session["image"]["fit"].toString() == "crop", "a session carries a copy of the image, Amount and Fit");
+    auto broken = juce::JSON::parse (text);
+    broken["image"].getDynamicObject()->setProperty ("data", "data:image/png;base64,AAAA");
+    check (q.applySession (broken) && q.ui.image == nullptr && q.lastMissingSamples.contains ("edges.png"), "a broken image in a session is reported");
+    p->loadFieldImage (wide);
+    waitFor2 ([&] { p->takeNewImage(); return p->ui.image->name == "wide.png"; });
+    const auto other = p->snapshotSession();
+
+    // the plugin state keeps each image once
+    p->applySession (session);
+    p->sessions["a.json"] = { {}, session };
+    p->sessions["b.json"] = { {}, juce::JSON::parse (text) };
+    p->sessions["c.json"] = { {}, other };
+    juce::MemoryBlock state;
+    p->getStateInformation (state);
+    const auto one = session["image"]["data"].toString().length() + other["image"]["data"].toString().length();
+    q.setStateInformation (state.getData(), (int) state.getSize());
+    check ((int) state.getSize() < one + 40000 && q.ui.image != nullptr && q.ui.image->id == p->ui.image->id && q.sessions.size() == 3
+               && q.sessions["b.json"].data["image"]["data"] == session["image"]["data"] && q.sessions["c.json"].data["image"]["data"] == other["image"]["data"],
+           "the state keeps each image once and gives it back to every session (" + juce::String ((int) state.getSize()) + " bytes)");
+    check (session["image"]["data"].toString().isNotEmpty(), "saving the state leaves the sessions whole");
+    juce::MemoryBlock cut (state.getData(), state.getSize() - 100);
+    q.setStateInformation (cut.getData(), (int) cut.getSize());
+    check (q.sessions.size() == 3, "a state cut short is read without its images");
+
+    // remove, reset
+    p->resetToDefaults();
+    panel->refresh();
+    check (p->ui.image == nullptr && find (*panel, "Load Image") != nullptr && ! p->snapshotSession().hasProperty ("image"), "reset to default removes it");
+    p->loadFieldImage (wide);
+    p->resetToDefaults();          // while it is being read
+    waitFor ([] { return false; }, 400);
+    p->takeNewImage();
+    check (p->ui.image == nullptr, "an image read too late, after a reset, does not come back");
 }
 
 int main (int argc, char** argv)
@@ -885,9 +1085,9 @@ int main (int argc, char** argv)
         for (auto* c : ed->getChildren())
             if ((panel = dynamic_cast<InspectorPanel*> (c)) != nullptr) break;
         testFoldingCards (*sp, panel, outDir);
-        sp->cardOpen = { true, false, true };
+        sp->cardOpen = { true, false, false };
         if (panel != nullptr) panel->refresh();
-        check (panel != nullptr && panel->fitsWithoutScrolling(), "the right panel fits at the default size (1280 x 780) with SAMPLING and SETTINGS open");
+        check (panel != nullptr && panel->fitsWithoutScrolling(), "the right panel fits at the default size (1280 x 780) with SAMPLING open");
         if (panel != nullptr) { renderInput (4, 0.0f); panel->tickSampler(); }
         auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         auto shot = outDir.getChildFile ("sampling.png");
@@ -1060,6 +1260,9 @@ int main (int argc, char** argv)
             else check (false, "the editor has a field");
         }
     }
+
+    std::cout << "Background image" << std::endl;
+    testBackgroundImage (outDir);
 
     std::cout << "Editor" << std::endl;
     {

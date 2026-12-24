@@ -57,12 +57,16 @@ private:
     void drawPitchGrid (juce::Graphics&, const slicer::ModelParams&, float W, float H);
     void drawReferenceMarks (juce::Graphics&, const slicer::ModelParams&, float W, float H);
     void drawHud (juce::Graphics&, const slicer::ModelParams&);
+    void paintImage (juce::Graphics&, int w, int h);
     void paintBackground (juce::Graphics&);
     void paintForeground (juce::Graphics&);
     void buildSignatures (std::vector<double>& background, std::vector<double>& foreground) const;
     void updatePlayheads (bool invalidate);
 
     juce::Image cache, background;
+    juce::Image scaledImage;                            // the user's picture at the field's size
+    std::shared_ptr<const slicer::FieldImage> scaledFrom;
+    bool scaledCrop = false;
     bool cacheDirty = true, backgroundDirty = true;
     double lastFrameMs = 0;
     std::vector<double> lastBgSignature, lastFgSignature;

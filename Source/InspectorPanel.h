@@ -31,6 +31,7 @@ public:
     {
         std::function<void()> loadSamples, saveSession, importSession, resetToDefault, newSession;
         std::function<void (juce::Component& anchor)> chooseBackground;
+        std::function<void()> chooseImage;
         std::function<void (int index)> selectSession, removeSession;
         std::function<void (const juce::String&)> status;
     };

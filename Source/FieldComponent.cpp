@@ -139,6 +139,8 @@ void FieldComponent::buildSignatures (std::vector<double>& bg, std::vector<doubl
     for (int i = 0; i < n; ++i) bg.push_back (proc.isMuted (i) ? 1 : 0);
     for (auto& c : proc.ui.layerColours) bg.push_back ((double) c.getARGB());
     bg.push_back ((double) proc.ui.background.getARGB());
+    bg.push_back (proc.ui.image != nullptr ? (double) proc.ui.image->id.hashCode() : 0.0);
+    bg.push_back (proc.ui.imageAmount); bg.push_back (proc.ui.imageCrop ? 1 : 0);
     bg.push_back (proc.ui.guides ? 1 : 0);
     bg.push_back ((double) mp.grid); bg.push_back (mp.scale);
     bg.push_back ((double) (juce::pointer_sized_uint) proc.getActiveSample().get());
@@ -203,6 +205,8 @@ void FieldComponent::paint (juce::Graphics& g)
     if (backgroundDirty)
     {
         juce::Graphics bg (background);
+        bg.fillAll (proc.ui.background);
+        paintImage (bg, iw, ih);
         bg.addTransform (toPhysical);
         paintBackground (bg);
         backgroundDirty = false;
@@ -230,6 +234,29 @@ void FieldComponent::paint (juce::Graphics& g)
     }
 }
 
+/** The user's picture over the background colour, in physical pixels. It is scaled only when it, its Fit or the size
+    changes, not when Amount or anything else in the background does. */
+void FieldComponent::paintImage (juce::Graphics& g, int w, int h)
+{
+    const auto& im = proc.ui.image;
+    if (im == nullptr) { scaledImage = {}; scaledFrom = nullptr; return; }
+    if (scaledFrom != im || scaledCrop != proc.ui.imageCrop || scaledImage.getWidth() != w || scaledImage.getHeight() != h)
+    {
+        auto area = im->image.getBounds().toDouble();
+        if (proc.ui.imageCrop)
+        {
+            const double k = std::max (w / area.getWidth(), h / area.getHeight());
+            area = area.withSizeKeepingCentre (w / k, h / k);
+        }
+        scaledImage = slicer::resample (im->image, area, w, h);
+        scaledFrom = im;
+        scaledCrop = proc.ui.imageCrop;
+    }
+    g.setOpacity (proc.ui.imageAmount);
+    g.drawImageAt (scaledImage, 0, 0);
+    g.setOpacity (1.0f);
+}
+
 void FieldComponent::paintBackground (juce::Graphics& g)
 {
     const float W = (float) getWidth(), H = (float) getHeight();
@@ -238,8 +265,6 @@ void FieldComponent::paintBackground (juce::Graphics& g)
     const float bh = H / (float) std::max (1, nLayers);
     const bool guides = proc.ui.guides;
     const auto smp = proc.getActiveSample();
-
-    g.fillAll (proc.ui.background);
 
     double c0, c1; clipBounds (mp, c0, c1);
     const double cSpan = c1 - c0;
@@ -385,7 +410,7 @@ void FieldComponent::paintForeground (juce::Graphics& g)
         g.fillAll();
         g.setColour (kInk);
         g.setFont (ui::sans (18.0f));
-        g.drawText ("Drop sample file(s)", getLocalBounds(), juce::Justification::centred);
+        g.drawText ("Drop sample file(s) or a background image", getLocalBounds(), juce::Justification::centred);
     }
 }
 

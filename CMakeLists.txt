@@ -61,6 +61,7 @@ target_sources(Slicer PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/FieldComponent.cpp
+    Source/FieldImage.cpp
     Source/Widgets.cpp
     Source/InspectorPanel.cpp
     Source/HelpOverlay.cpp
