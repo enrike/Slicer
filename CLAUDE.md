@@ -103,5 +103,6 @@ lack of capacity: "Re-run failed jobs" fixes it.
 - `Source/FieldComponent.*` — the 2D field (cached background/foreground images,
   signature-based redraw, playhead strips, animation fps throttle).
 - `Source/InspectorPanel.*`, `Source/Widgets.*`, `Source/UiKit.h` (shared look: icons, `LogoLink`), `Source/RegionEditor.h` (the guide's Region template), `Source/HelpOverlay.*`.
+- `Source/X11FullScreen.*` — Linux: asks the window manager for real full screen (used by `setFull` in PluginEditor).
 - `Source/Toast.h` — messages (`proc.postStatus`), same as the guide's templates/ui/Toast.h.
 - `Resources/ixi_logo.png` — embedded with `juce_add_binary_data`.

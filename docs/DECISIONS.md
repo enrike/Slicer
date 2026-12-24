@@ -36,6 +36,16 @@ behave the same. Add a line whenever something new is decided.
   JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP). Save/load/reset state lives in Session.
 - The app reopens with the state it was closed with (settings file).
 
+- **Full screen** (shared rule, owner, 2026-12-24; ixi-juce-guide §3): only the field. Button "Full Screen" after Hide Panel
+  (hidden when the bar has no room), V or F11 in and out; Esc cancels a drag or closes Help first, then leaves, and never
+  stops the sound; "Exit Full Screen" at the top right while the pointer is within 60 px of the top. Never saved. C does
+  nothing meanwhile. In a plugin the field fills the plugin's window.
+  - Standalone: `Desktop::setKioskModeComponent` on the window. On Linux that only sets the size, so the window manager is
+    asked first for `_NET_WM_STATE_FULLSCREEN` (`Source/X11FullScreen.*`), or a desktop panel could stay on top. The bounds
+    kept for the maximise button are not updated meanwhile; closing the app in full screen leaves it first, or JUCE would
+    save 0,0 as the window's position.
+  - The maximise button gives the keyboard focus back to the editor (the shortcuts did not work until a click).
+
 ## Look
 - Messages are toasts (bottom right of the main area, 16 px from the edges; dark #1e293b box,
   radius 6, white 12 px bold text; 2.4 s then a 180 ms fade; a new one replaces the old one), no

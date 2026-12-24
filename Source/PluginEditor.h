@@ -55,6 +55,9 @@ private:
     void togglePlay();
     void toggleRecording();
     void showPanel (bool);
+    void setFull (bool);
+    void setWindowFullScreen (bool);
+    void showTopBar (bool);
     void openHelp();
     void closeHelp();
     void toggleGuides();
@@ -88,12 +91,16 @@ private:
     ui::StyledButton recBtn { "Rec WAV", ui::StyledButton::normal() };
     ui::StyledButton helpBtn { "Help", ui::StyledButton::normal() };
     ui::StyledButton panelBtn { "Hide Panel", ui::StyledButton::normal() };
+    ui::StyledButton fullBtn { "Full Screen", ui::StyledButton::normal() };
+    ui::StyledButton exitFullBtn { "Exit Full Screen", ui::StyledButton::normal() };
     juce::Rectangle<int> masterGroupBounds, titleArea, hintsArea;
 
     FieldComponent field;
     InspectorPanel sidePanel;
     HelpOverlay help;
     bool panelVisible = true;
+    bool full = false;                            // full screen: only the field. Never saved
+    juce::KeyPress heldFullKey;                   // V / F11 while it is held: its auto-repeat must not toggle
     bool maximiseButtonRequested = false;
     bool windowMaximised = false;                 // our own record: the window manager may lose JUCE's
     juce::Rectangle<int> windowRestoreBounds;     // size to go back to when un-maximising

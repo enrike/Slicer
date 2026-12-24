@@ -19,6 +19,7 @@
 */
 
 #include "PluginEditor.h"
+#include "X11FullScreen.h"
 #include <BinaryData.h>
 
 #if JucePlugin_Build_Standalone
@@ -42,7 +43,7 @@ const std::vector<std::pair<juce::String, juce::String>>& hintItems()
 {
     static const std::vector<std::pair<juce::String, juce::String>> items {
         { "Space", " Play/Stop" }, { u8 ("1" SLICER_ENDASH "8"), " Mute" }, { "L", " Shuffle boxes" },
-        { "N", " Shuffle nodes" }, { "A", " Auto" }, { "G", " Guides" }, { "C", " Panel" }
+        { "N", " Shuffle nodes" }, { "A", " Auto" }, { "G", " Guides" }, { "C", " Panel" }, { "V", " Full screen" }
     };
     return items;
 }
@@ -125,12 +126,17 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     panelBtn.setIcon (panelIcon);
     panelBtn.onClick = [this] { showPanel (! panelVisible); };
     panelBtn.setTooltip ("Show or hide right panel (C)");
+    fullBtn.onClick = [this] { setFull (true); };
+    fullBtn.setTooltip ("Only the field, without the top bar and the panel (V or F11). Esc comes back");
+    exitFullBtn.onClick = [this] { setFull (false); };
+    exitFullBtn.setTooltip ("Back to the top bar and the panel (Esc, V or F11)");
 
     for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &engineBadge, &vu, &peakL, &peakR,
-                                                             &volLbl, &masterSlider, &masterDbLbl, &recBtn, &helpBtn, &panelBtn,
+                                                             &volLbl, &masterSlider, &masterDbLbl, &recBtn, &helpBtn, &panelBtn, &fullBtn,
                                                              &field, &sidePanel })
         addAndMakeVisible (c);
 
+    addChildComponent (exitFullBtn);
     addChildComponent (help);
     help.onClose = [this] { closeHelp(); };
 
@@ -209,6 +215,17 @@ void SlicerAudioProcessorEditor::paint (juce::Graphics& g)
 void SlicerAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
+    help.setBounds (area);
+    showTopBar (! full);
+    if (full)
+    {
+        sidePanel.setVisible (false);
+        field.setBounds (area);
+        exitFullBtn.setBounds (area.getRight() - 10 - 116, 10, 116, 26);
+        if (toast.relayout) toast.relayout();
+        return;
+    }
+    exitFullBtn.setVisible (false);
     auto top = area.removeFromTop (kTopBarH).withTrimmedBottom (1).reduced (14, 0);
 
     auto centred = [] (juce::Rectangle<int> r, int h) { return r.withSizeKeepingCentre (r.getWidth(), h); };
@@ -218,13 +235,19 @@ void SlicerAudioProcessorEditor::resized()
         top.removeFromRight (gap);
     };
 
+    // Full Screen: only when everything else fits (the keys V and F11 are always there)
+    const float titleW = textWidth (sans (14.0f, true), "Slicer") + 5 + textWidth (sans (11.0f), versionLabel()) + 2;
+    constexpr int fullW = 84;
+    constexpr int groupW = 8 + 66 + 8 + 124 + 8 + 54 + 8 + 54 + 8 + 22 + 5 + 76 + 5 + 50 + 8;
+    const int needed = (int) titleW + 8 + logoLink->idealWidth() + 10 + (78 + 8) + (groupW + 8) + (88 + 8) + (52 + 8) + (104 + 8) + (fullW + 8);
+    fullBtn.setVisible (top.getWidth() >= needed);
+    if (fullBtn.isVisible()) takeRight (fullBtn, fullW);
     takeRight (panelBtn, 104);
     takeRight (helpBtn, 52);
     takeRight (recBtn, 88);
 
     // master group: [badge][vu][L][R][Vol][slider][dB]
     {
-        const int groupW = 8 + 66 + 8 + 124 + 8 + 54 + 8 + 54 + 8 + 22 + 5 + 76 + 5 + 50 + 8;
         masterGroupBounds = centred (top.removeFromRight (groupW), 34);
         top.removeFromRight (8);
         auto r = masterGroupBounds.reduced (8, 0);
@@ -240,7 +263,6 @@ void SlicerAudioProcessorEditor::resized()
     takeRight (playBtn, 78);
 
     // left side: title + link (+ hints when there is room)
-    const float titleW = textWidth (sans (14.0f, true), "Slicer") + 5 + textWidth (sans (11.0f), versionLabel()) + 2;
     titleArea = top.removeFromLeft ((int) titleW);
     top.removeFromLeft (8);
     logoLink->setBounds (centred (top.removeFromLeft (logoLink->idealWidth()), LogoLink::kHeight));
@@ -261,14 +283,21 @@ void SlicerAudioProcessorEditor::resized()
     sidePanel.setVisible (panelVisible);
     field.setBounds (area);
     if (toast.relayout) toast.relayout();
-    help.setBounds (getLocalBounds());
 }
 
 //==============================================================================
 void SlicerAudioProcessorEditor::timerCallback()
 {
-    // Standalone: remember the window size while it is not maximised (see parentHierarchyChanged).
-    if (maximiseButtonRequested && ! windowMaximised)
+    if (heldFullKey.isValid() && ! heldFullKey.isCurrentlyDown()) heldFullKey = {};
+    if (full)
+    {
+        // the way out shows while the pointer is near the top and nothing is being dragged
+        const auto mouse = getMouseXYRelative();
+        exitFullBtn.setVisible (getLocalBounds().withHeight (60).contains (mouse) && ! field.isInteracting());
+    }
+
+    // Standalone: remember the window size while it is not maximised (see parentHierarchyChanged) nor full screen.
+    if (maximiseButtonRequested && ! windowMaximised && ! full)
         if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
             if (! window->isFullScreen())
                 windowRestoreBounds = window->getBounds();
@@ -382,6 +411,7 @@ void SlicerAudioProcessorEditor::parentHierarchyChanged()
             {
                 if (safe == nullptr)
                     return;
+                safe->grabKeyboardFocus();   // the click left it on the title bar: the shortcuts would not work
                 auto* win = safe->findParentComponentOfClass<juce::DocumentWindow>();
                 if (win == nullptr)
                     return;
@@ -412,6 +442,20 @@ bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
     }
     if ((ch == 'h' || ch == '?') && ! mods.isAltDown()) { openHelp(); return true; }
 
+    if (key == juce::KeyPress::escapeKey)              // a drag first, then full screen; it never stops the sound
+    {
+        if (field.isInteracting()) { field.cancelInteraction(); return true; }
+        if (full)                  { setFull (false); return true; }
+        return false;
+    }
+    if (ch == 'v' || key == juce::KeyPress::F11Key)
+    {
+        if (heldFullKey.isValid()) return true;
+        if (key.isCurrentlyDown()) heldFullKey = key;
+        setFull (! full);
+        return true;
+    }
+
     if (key == juce::KeyPress::spaceKey)               { togglePlay(); return true; }
     if (ch >= '1' && ch <= '8')
     {
@@ -432,7 +476,7 @@ bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
         }
         case 'a': proc.setParam ("boxSpeed", proc.getParam ("boxSpeed") > 0.0f ? 0.0f : 0.5f); return true;
         case 'g': toggleGuides(); return true;
-        case 'c': showPanel (! panelVisible); return true;
+        case 'c': if (! full) showPanel (! panelVisible); return true;
         default: break;
     }
     return false;
@@ -455,6 +499,39 @@ void SlicerAudioProcessorEditor::showPanel (bool v)
     panelVisible = v;
     panelBtn.setButtonText (v ? "Hide Panel" : "Show Panel");
     resized();
+}
+
+void SlicerAudioProcessorEditor::showTopBar (bool v)
+{
+    logoLink->setVisible (v);
+    for (auto* c : std::initializer_list<juce::Component*> { &playBtn, &engineBadge, &vu, &peakL, &peakR, &volLbl, &masterSlider,
+                                                             &masterDbLbl, &recBtn, &helpBtn, &panelBtn, &fullBtn })
+        c->setVisible (v);
+}
+
+/** Full screen (ixi-juce-guide §3): only the field. The Standalone fills the display; in a plugin the window is the
+    host's, so the field fills the plugin's window. */
+void SlicerAudioProcessorEditor::setFull (bool v)
+{
+    if (v == full) return;
+    field.cancelInteraction();
+    full = v;
+    resized();
+    if (proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone) setWindowFullScreen (v);
+    grabKeyboardFocus();
+    if (v) status (u8 ("Full screen " SLICER_MIDDOT " Esc or V: back"));
+}
+
+void SlicerAudioProcessorEditor::setWindowFullScreen (bool v)
+{
+    auto* window = findParentComponentOfClass<juce::DocumentWindow>();
+    if (window == nullptr || window->getPeer() == nullptr) return;
+    if (resizableCorner != nullptr) resizableCorner->setVisible (! v);
+   #if JUCE_LINUX || JUCE_BSD
+    // before JUCE changes the size, so the window manager remembers the normal one
+    x11RequestFullScreen ((unsigned long) (juce::pointer_sized_uint) window->getPeer()->getNativeHandle(), v);
+   #endif
+    juce::Desktop::getInstance().setKioskModeComponent (v ? window : nullptr, false);
 }
 
 void SlicerAudioProcessorEditor::openHelp()

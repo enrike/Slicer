@@ -58,6 +58,11 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released
   yet: see DECISIONS "Sampling". Copied from Lauki's implementation (its branch `sampling-gain`). The compact panel got
   tighter to make room for the row.
+- **Full screen** (owner, 2026-12-24; guide PR #35), branch `full-screen`, pushed, not merged yet: see DECISIONS
+  "Standalone window". The Standalone was checked here under KWin and openbox with a fake panel (normal and maximised window, V, F11,
+  Esc, the exit button, V held, closing in full screen: sizes and position come back). Not tried on macOS, Windows, a real KDE
+  desktop or several displays. First ixi app that does it in JUCE: the guide says "JUCE (not tried yet)".
+- Seen while testing: when the Standalone opens, the shortcuts do nothing until the first click in the window (not new).
 - Asked (2026-12-23): no per-app optimisation rounds for now; a full CPU measurement only before each app's v1.0.
 
 ## Pending / ideas
