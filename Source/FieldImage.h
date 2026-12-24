@@ -25,23 +25,27 @@
 
 namespace slicer
 {
-/** A picture of the user's behind the field (ixi-juce-guide §3 "Background image"): a small copy that travels inside the
-    sessions as a data URL, and the same copy decoded. Never changed once made, so it can be shared between threads. */
+/** A picture of the user's behind the field (ixi-juce-guide §3 "Background image"). The sessions link its file, like the
+    samples. Never changed once made, so it can be shared between threads. */
 struct FieldImage
 {
-    juce::String name, data, id;                         // id: hash of the data
-    juce::Image image;                                   // ARGB
+    juce::String name, path;                             // path: empty only for a copy (below)
+    juce::String id;                                     // changes with the file or its contents
+    juce::String data;                                   // only sessions of the first builds: a copy inside the session (data URL)
+    juce::Image image;                                   // ARGB; not valid: a link whose file is not there, or not read yet
 
-    static constexpr int kMaxSide = 1600, kMaxChars = 600000;
+    static constexpr int kMaxSide = 3840;                // kept in memory no larger than a 4K screen needs
     static constexpr float kDefaultAmount = 0.35f;
 
-    /** Reads a PNG or JPG, turned as its EXIF says, and makes the copy: JPEG, or PNG when it is transparent. Slow: not on
-        the message thread. nullptr when it cannot be read. */
+    /** Reads a PNG or JPG, turned as its EXIF says. Slow: not on the message thread. nullptr when it cannot be read. */
     static std::shared_ptr<const FieldImage> fromFile (const juce::File&);
-    /** From a session. nullptr when the data is not a PNG or JPEG data URL, or is broken. */
+    /** Only the link, without the picture. */
+    static std::shared_ptr<const FieldImage> link (const juce::String& name, const juce::String& path);
+    /** The copy inside an old session. nullptr when the data is not a PNG or JPEG data URL, or is broken. */
     static std::shared_ptr<const FieldImage> fromData (const juce::String& name, const juce::String& data);
     static bool isImageFile (const juce::File& f)        { return f.hasFileExtension ("png;jpg;jpeg"); }
-    static juce::String idOf (const juce::String& data);
+    /** The id of a file as it is now (path and date). */
+    static juce::String idOf (const juce::File&);
 };
 
 /** The area of an image scaled to w x h (ARGB). Filters over the whole area of each pixel, so that thin lines (a stave)

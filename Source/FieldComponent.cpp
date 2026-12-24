@@ -239,7 +239,7 @@ void FieldComponent::paint (juce::Graphics& g)
 void FieldComponent::paintImage (juce::Graphics& g, int w, int h)
 {
     const auto& im = proc.ui.image;
-    if (im == nullptr) { scaledImage = {}; scaledFrom = nullptr; return; }
+    if (im == nullptr || ! im->image.isValid()) { scaledImage = {}; scaledFrom = nullptr; return; }
     if (scaledFrom != im || scaledCrop != proc.ui.imageCrop || scaledImage.getWidth() != w || scaledImage.getHeight() != h)
     {
         auto area = im->image.getBounds().toDouble();

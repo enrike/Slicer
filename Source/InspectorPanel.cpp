@@ -664,7 +664,7 @@ public:
         {
             lastImage = id;
             fitImageName();
-            imageBtn.setTooltip (im != nullptr ? im->name + ". Click to choose another" : juce::String ("Load a PNG or JPG (also: drop it on the window)"));
+            imageBtn.setTooltip (im != nullptr ? im->name + (im->image.isValid() ? "" : " could not be found or read") + ". Click to choose another" : juce::String ("Load a PNG or JPG (also: drop it on the window)"));
         }
         if (! amount.isMouseButtonDown()) amount.setValue (proc.ui.imageAmount, juce::dontSendNotification);
         amountVal.setText (juce::String (juce::roundToInt (proc.ui.imageAmount * 100.0f)) + "%");

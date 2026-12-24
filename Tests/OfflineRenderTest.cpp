@@ -346,24 +346,15 @@ static void testBackgroundImage (const juce::File& outDir)
     };
     const auto wide = write (halves (4000, 1000), "wide.png");
     const auto copy = FieldImage::fromFile (wide);
-    check (copy != nullptr && copy->image.getWidth() == 1600 && copy->image.getHeight() == 400 && copy->data.startsWith ("data:image/jpeg;base64,")
-               && copy->name == "wide.png" && near (copy->image.getPixelAt (100, 200), juce::Colours::red) && near (copy->image.getPixelAt (1500, 200), juce::Colours::blue),
-           "an image is copied to 1600 px at most, as JPEG");
+    check (copy != nullptr && copy->image.getWidth() == FieldImage::kMaxSide && copy->image.getHeight() == FieldImage::kMaxSide / 4 && copy->data.isEmpty()
+               && copy->name == "wide.png" && copy->path == wide.getFullPathName() && near (copy->image.getPixelAt (100, 200), juce::Colours::red)
+               && near (copy->image.getPixelAt (3700, 200), juce::Colours::blue),
+           "an image is kept in memory at 3840 px at most");
     {
         juce::Image holes (juce::Image::ARGB, 200, 100, true);
         holes.setPixelAt (10, 10, juce::Colours::red);
         const auto png = FieldImage::fromFile (write (holes, "holes.png"));
-        check (png != nullptr && png->data.startsWith ("data:image/png;base64,") && png->image.getPixelAt (50, 50).getAlpha() == 0, "a transparent one stays PNG");
-
-        juce::Image noise (juce::Image::RGB, 2400, 2400, false);
-        juce::Random r (1);
-        {
-            juce::Image::BitmapData b (noise, juce::Image::BitmapData::writeOnly);
-            for (int y = 0; y < b.height; ++y) for (int x = 0; x < b.width * b.pixelStride; ++x) b.getLinePointer (y)[x] = (juce::uint8) r.nextInt (256);
-        }
-        const auto big = FieldImage::fromFile (write (noise, "noise.jpg"));
-        check (big != nullptr && big->data.length() <= FieldImage::kMaxChars && big->image.getWidth() < 1600,
-               "a heavy one is made smaller until it fits (" + juce::String (big ? big->data.length() : 0) + " characters)");
+        check (png != nullptr && png->image.getPixelAt (50, 50).getAlpha() == 0, "a transparent one stays transparent");
 
         // thin lines, like a stave, survive a big reduction
         juce::Image stave (juce::Image::RGB, 400, 4000, false);
@@ -470,36 +461,108 @@ static void testBackgroundImage (const juce::File& outDir)
         check (FieldImage::fromFile (f) == nullptr, "a header claiming a huge size is refused");
     }
 
-    // sessions carry the copy
+    // sessions link the file, like the samples
+    auto shown = [&] (P& x, const juce::String& name) { return waitFor2 ([&] { x.takeNewImage(); return x.ui.image != nullptr && x.ui.image->name == name && x.ui.image->image.isValid(); }); };
+    auto parse = [] (const juce::var& v) { return juce::JSON::parse (juce::JSON::toString (v)); };
+    const auto edgesFile = dir.getChildFile ("edges.png");
     p->ui.imageAmount = 0.5f;
     const auto session = p->snapshotSession();
-    const auto text = juce::JSON::toString (session);
+    check (session["image"]["path"].toString() == edgesFile.getFullPathName() && session["image"]["name"].toString() == "edges.png"
+               && session["image"]["fit"].toString() == "crop" && ! session["image"].hasProperty ("data") && juce::JSON::toString (session).length() < 10000,
+           "a session links the image: path, name, Amount and Fit, and no picture");
     P q;
-    check (q.applySession (juce::JSON::parse (text)) && q.ui.image != nullptr && q.ui.image->name == "edges.png" && q.ui.image->id == p->ui.image->id
-               && q.ui.imageCrop && std::abs (q.ui.imageAmount - 0.5f) < 1e-4f && session["image"]["fit"].toString() == "crop", "a session carries a copy of the image, Amount and Fit");
-    auto broken = juce::JSON::parse (text);
-    broken["image"].getDynamicObject()->setProperty ("data", "data:image/png;base64,AAAA");
-    check (q.applySession (broken) && q.ui.image == nullptr && q.lastMissingSamples.contains ("edges.png"), "a broken image in a session is reported");
-    p->loadFieldImage (wide);
-    waitFor2 ([&] { p->takeNewImage(); return p->ui.image->name == "wide.png"; });
-    const auto other = p->snapshotSession();
+    check (q.applySession (parse (session)) && q.snapshotSession()["image"]["path"] == session["image"]["path"] && shown (q, "edges.png") && q.lastMissingSamples.isEmpty()
+               && q.ui.imageCrop && std::abs (q.ui.imageAmount - 0.5f) < 1e-4f && ! q.getStatus().startsWith ("Background image"), "opening it reads the file, with its Amount and Fit");
+    {
+        const auto before = q.ui.image;
+        check (q.applySession (parse (session)) && q.ui.image == before, "the same image is not read again");
+    }
 
-    // the plugin state keeps each image once
+    // moved together with the session file
+    auto there = dir.getChildFile ("moved");
+    there.createDirectory();
+    edgesFile.copyFileTo (there.getChildFile ("edges.png"));
+    auto gone = parse (session);
+    gone["image"].getDynamicObject()->setProperty ("path", "/nowhere/edges.png");
+    q.resetToDefaults();
+    check (q.applySession (gone, there.getChildFile ("s.json")) && shown (q, "edges.png") && q.ui.image->path == there.getChildFile ("edges.png").getFullPathName(),
+           "an image that has moved is found next to the session file");
+
+    // not found: the plain colour, and the link stays
+    check (p->applySession (gone) && p->lastMissingSamples.contains ("edges.png") && p->ui.image != nullptr && ! p->ui.image->image.isValid()
+               && p->snapshotSession()["image"]["path"].toString() == "/nowhere/edges.png" && p->snapshotSession()["image"]["fit"].toString() == "crop",
+           "an image that is not there is reported, and its link stays in the session");
+    panel->refresh();
+    im = shoot();
+    check (find (*panel, "edges.png") != nullptr && near (at (im, 0.02), p->ui.background, 2), "... the row shows its name and the field its plain colour");
+    {
+        auto unreadable = parse (session);
+        unreadable["image"].getDynamicObject()->setProperty ("path", bad.getFullPathName());
+        check (q.applySession (unreadable) && waitFor2 ([&] { return q.getStatus() == "Could not read the image bad.png"; }) && q.snapshotSession()["image"]["path"].toString() == bad.getFullPathName(),
+               "a broken file in a session is reported, and its link stays");
+    }
+
+    // plugin state
     p->applySession (session);
+    check (shown (*p, "edges.png"), "the image is back");
     p->sessions["a.json"] = { {}, session };
-    p->sessions["b.json"] = { {}, juce::JSON::parse (text) };
-    p->sessions["c.json"] = { {}, other };
     juce::MemoryBlock state;
     p->getStateInformation (state);
-    const auto one = session["image"]["data"].toString().length() + other["image"]["data"].toString().length();
-    q.setStateInformation (state.getData(), (int) state.getSize());
-    check ((int) state.getSize() < one + 40000 && q.ui.image != nullptr && q.ui.image->id == p->ui.image->id && q.sessions.size() == 3
-               && q.sessions["b.json"].data["image"]["data"] == session["image"]["data"] && q.sessions["c.json"].data["image"]["data"] == other["image"]["data"],
-           "the state keeps each image once and gives it back to every session (" + juce::String ((int) state.getSize()) + " bytes)");
-    check (session["image"]["data"].toString().isNotEmpty(), "saving the state leaves the sessions whole");
-    juce::MemoryBlock cut (state.getData(), state.getSize() - 100);
-    q.setStateInformation (cut.getData(), (int) cut.getSize());
-    check (q.sessions.size() == 3, "a state cut short is read without its images");
+    P w;
+    w.setStateInformation (state.getData(), (int) state.getSize());
+    check (state.getSize() < 40000 && shown (w, "edges.png") && w.sessions.size() == 1 && w.sessions["a.json"].data["image"]["path"] == session["image"]["path"],
+           "the state links it too (" + juce::String ((int) state.getSize()) + " bytes)");
+    p->sessions.clear();
+
+    // sessions of the first builds carried a copy of the image
+    {
+        juce::MemoryOutputStream png;
+        juce::PNGImageFormat().writeImageToStream (halves (64, 32), png);
+        const auto data = "data:image/png;base64," + juce::Base64::toBase64 (png.getData(), png.getDataSize());
+        auto old = [&] (bool withData)
+        {
+            auto v = parse (session);
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("name", "old.png"); o->setProperty ("id", "abc-1"); o->setProperty ("amount", 0.7); o->setProperty ("fit", "crop");
+            if (withData) o->setProperty ("data", data);
+            v.getDynamicObject()->setProperty ("image", juce::var (o));
+            return v;
+        };
+        auto shows = [&] (P& x) { return x.ui.image != nullptr && x.ui.image->name == "old.png" && x.ui.image->image.getWidth() == 64 && x.ui.imageCrop && std::abs (x.ui.imageAmount - 0.7f) < 1e-4f; };
+        check (q.applySession (old (true)) && shows (q), "a session with a copy inside still opens");
+        const auto again = q.snapshotSession()["image"];
+        check (again["data"].toString() == data && ! again.hasProperty ("path"), "... and keeps it when it is saved again");
+        juce::MemoryBlock mb;
+        q.getStateInformation (mb);
+        P x;
+        x.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (shows (x), "... and in the state");
+        auto broken = old (true);
+        broken["image"].getDynamicObject()->setProperty ("data", "data:image/png;base64,AAAA");
+        check (q.applySession (broken) && q.ui.image == nullptr && q.lastMissingSamples.contains ("old.png"), "a broken copy is reported");
+
+        // their state: the copies after the XML, each one once
+        juce::Array<juce::var> list;
+        auto* item = new juce::DynamicObject();
+        item->setProperty ("key", "old.json"); item->setProperty ("file", ""); item->setProperty ("data", old (false));
+        list.add (juce::var (item));
+        juce::XmlElement xml ("SlicerState");
+        xml.setAttribute ("session", juce::JSON::toString (old (false), true));
+        xml.setAttribute ("sessions", juce::JSON::toString (juce::var (list), true));
+        xml.setAttribute ("selectedSession", "old.json");
+        juce::MemoryBlock block;
+        juce::AudioProcessor::copyXmlToBinary (xml, block);
+        {
+            juce::MemoryOutputStream os (block, true);
+            os.writeInt (0x31676d49); os.writeInt (1); os.writeString ("abc-1"); os.writeString (data);
+        }
+        P y;
+        y.setStateInformation (block.getData(), (int) block.getSize());
+        check (shows (y) && y.sessions["old.json"].data["image"]["data"].toString() == data && y.selectedSession == "old.json", "a state of those builds opens with its images");
+        P z;
+        z.setStateInformation (block.getData(), (int) block.getSize() - 100);
+        check (z.sessions.size() == 1, "... also when it is cut short");
+    }
 
     // remove, reset
     p->resetToDefaults();

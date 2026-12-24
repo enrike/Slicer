@@ -104,15 +104,6 @@ juce::Image oriented (const juce::Image& in, int o)
     return out;
 }
 
-bool isTransparent (const juce::Image& im)
-{
-    const juce::Image::BitmapData b (im, juce::Image::BitmapData::readOnly);
-    for (int y = 0; y < b.height; ++y)
-        for (int x = 0; x < b.width; ++x)
-            if (reinterpret_cast<const juce::PixelARGB*> (b.getPixelPointer (x, y))->getAlpha() < 250) return true;
-    return false;
-}
-
 /** Weights of the source pixels that make each output pixel (triangle filter, wider when reducing). */
 struct Taps { int first = 0; std::vector<float> weights; };
 std::vector<Taps> makeTaps (double start, double length, int limit, int n)
@@ -189,14 +180,18 @@ juce::Image resample (const juce::Image& source, juce::Rectangle<double> area, i
     return out;
 }
 
-juce::String FieldImage::idOf (const juce::String& data)
+juce::String FieldImage::idOf (const juce::File& file)
 {
-    // FNV-1a, written as in Circles
-    juce::uint32 hash = 2166136261u;
-    for (auto* p = data.toRawUTF8(); *p != 0; ++p) hash = (hash ^ (juce::uint8) *p) * 16777619u;
-    juce::String s;
-    do { s = juce::String::charToString ((juce::juce_wchar) "0123456789abcdefghijklmnopqrstuvwxyz"[hash % 36]) + s; hash /= 36; } while (hash != 0);
-    return s + "-" + juce::String (data.getNumBytesAsUTF8());
+    return file.getFullPathName() + "|" + juce::String (file.getLastModificationTime().toMilliseconds());
+}
+
+std::shared_ptr<const FieldImage> FieldImage::link (const juce::String& name, const juce::String& path)
+{
+    auto r = std::make_shared<FieldImage>();
+    r->name = name;
+    r->path = path;
+    r->id = "link|" + path;
+    return r;
 }
 
 std::shared_ptr<const FieldImage> FieldImage::fromData (const juce::String& name, const juce::String& data)
@@ -211,13 +206,14 @@ std::shared_ptr<const FieldImage> FieldImage::fromData (const juce::String& name
     auto r = std::make_shared<FieldImage>();
     r->name = name.isNotEmpty() ? name : juce::String ("image");
     r->data = data;
-    r->id = idOf (data);
+    r->id = "copy|" + juce::String::toHexString (data.hashCode64());
     r->image = oriented (decoded.convertedToFormat (juce::Image::ARGB), orientation);
     return r;
 }
 
 std::shared_ptr<const FieldImage> FieldImage::fromFile (const juce::File& file)
 {
+    const auto id = idOf (file);                         // before reading: if it changes meanwhile, it is read again next time
     juce::MemoryBlock bytes;
     if (file.getSize() > kMaxFileBytes || ! file.loadFileAsData (bytes)) return nullptr;
     int orientation = 1;
@@ -228,24 +224,11 @@ std::shared_ptr<const FieldImage> FieldImage::fromFile (const juce::File& file)
     auto scaled = [] (int side, double by) { return std::max (1, juce::roundToInt (side * by)); };
     const double k0 = std::min (1.0, (double) kMaxSide / std::max (full.getWidth(), full.getHeight()));
     full = resample (full, full.getBounds().toDouble(), scaled (full.getWidth(), k0), scaled (full.getHeight(), k0));
-    full = oriented (full, orientation);
-    double k = 1.0;
-    juce::String data;
-    for (int turn = 0; turn < 8; ++turn, k *= 0.75)
-    {
-        const auto small = turn == 0 ? full : resample (full, full.getBounds().toDouble(), scaled (full.getWidth(), k), scaled (full.getHeight(), k));
-        juce::MemoryOutputStream out;
-        const bool holes = isTransparent (small);
-        if (holes) juce::PNGImageFormat().writeImageToStream (small, out);
-        else
-        {
-            juce::JPEGImageFormat jpeg;
-            jpeg.setQuality (0.82f);
-            jpeg.writeImageToStream (small.convertedToFormat (juce::Image::RGB), out);
-        }
-        data = (holes ? "data:image/png;base64," : "data:image/jpeg;base64,") + juce::Base64::toBase64 (out.getData(), out.getDataSize());
-        if ((int) data.getNumBytesAsUTF8() <= kMaxChars) break;
-    }
-    return fromData (file.getFileName(), data);
+    auto r = std::make_shared<FieldImage>();
+    r->name = file.getFileName();
+    r->path = file.getFullPathName();
+    r->id = id;
+    r->image = oriented (full, orientation);
+    return r;
 }
 } // namespace slicer

@@ -853,10 +853,10 @@ void SlicerAudioProcessor::setFieldImage (std::shared_ptr<const slicer::FieldIma
     ui.imageCrop = ui.image != nullptr && crop;
 }
 
-void SlicerAudioProcessor::loadFieldImage (const juce::File& file)
+void SlicerAudioProcessor::loadFieldImage (const juce::File& file, bool fromSession)
 {
     const int ticket = ++imageTicket;
-    loaderPool.addJob ([this, file, ticket]
+    loaderPool.addJob ([this, file, ticket, fromSession]
     {
         auto image = slicer::FieldImage::fromFile (file);
         if (image == nullptr)
@@ -868,6 +868,7 @@ void SlicerAudioProcessor::loadFieldImage (const juce::File& file)
             const juce::ScopedLock sl (newImageLock);
             newImage = std::move (image);
             newImageTicket = ticket;
+            newImageFromSession = fromSession;
         }
         triggerAsyncUpdate();
     });
@@ -876,15 +877,17 @@ void SlicerAudioProcessor::loadFieldImage (const juce::File& file)
 void SlicerAudioProcessor::takeNewImage()
 {
     std::shared_ptr<const slicer::FieldImage> image;
+    bool fromSession = false;
     {
         const juce::ScopedLock sl (newImageLock);
+        fromSession = newImageFromSession;
         if (newImageTicket == imageTicket.load()) image = std::move (newImage);
         newImage = nullptr;
     }
     if (image != nullptr)
     {
         setFieldImage (image, ui.imageAmount, ui.imageCrop);
-        postStatus ("Background image: " + image->name);
+        if (! fromSession) postStatus ("Background image: " + image->name);
     }
 }
 
@@ -894,40 +897,9 @@ void SlicerAudioProcessor::removeFieldImage()
     postStatus ("Background image removed");
 }
 
-/** A session without the data of its background image (only its id): the state keeps each image once. */
-static juce::var withoutImageData (const juce::var& session)
-{
-    const auto* from = session.getDynamicObject();
-    if (from == nullptr || ! session["image"].isObject()) return session;
-    auto copyOf = [] (const juce::DynamicObject& o) { auto* c = new juce::DynamicObject(); for (auto& p : o.getProperties()) c->setProperty (p.name, p.value); return juce::var (c); };
-    auto image = copyOf (*session["image"].getDynamicObject());
-    image.getDynamicObject()->removeProperty ("data");
-    auto light = copyOf (*from);
-    light.getDynamicObject()->setProperty ("image", image);
-    return light;
-}
-
-void SlicerAudioProcessor::prepareSessionImage (juce::var& session)
-{
-    if (! session["image"].isObject()) return;
-    auto* image = session["image"].getDynamicObject();
-    const auto data = image->getProperty ("data").toString();
-    if (data.isEmpty()) session.getDynamicObject()->removeProperty ("image");
-    else image->setProperty ("id", slicer::FieldImage::idOf (data));
-}
-
-// The images go after the XML of the state, each one once: magic, count, then id and data of each. Slicer versions without
-// background images read the XML and ignore the rest. Not in the XML because the state is written every second.
+// The first builds with background images (never released) put a copy of each image after the XML of the state: magic, count,
+// then id and data of each. Still read, so that their sessions open.
 static constexpr int kImagesMagic = 0x31676d49;   // "Img1"
-
-static void appendImages (juce::MemoryBlock& state, const std::map<juce::String, juce::String>& images)
-{
-    if (images.empty()) return;
-    juce::MemoryOutputStream out (state, true);
-    out.writeInt (kImagesMagic);
-    out.writeInt ((int) images.size());
-    for (auto& [id, data] : images) { out.writeString (id); out.writeString (data); }
-}
 
 static std::map<juce::String, juce::String> readImages (const void* state, int size)
 {
@@ -946,12 +918,13 @@ static std::map<juce::String, juce::String> readImages (const void* state, int s
     return images;
 }
 
-/** Gives a session of the state the data of its image back. */
+/** Gives a session of such a state the data of its image back. */
 static void restoreImageData (juce::var& session, const std::map<juce::String, juce::String>& images)
 {
-    if (! session["image"].isObject()) return;
-    const auto it = images.find (session["image"]["id"].toString());
-    if (it != images.end()) session["image"].getDynamicObject()->setProperty ("data", it->second);
+    const auto im = session["image"];
+    if (! im.isObject() || im.hasProperty ("path") || im.hasProperty ("data")) return;
+    const auto it = images.find (im["id"].toString());
+    if (it != images.end()) im.getDynamicObject()->setProperty ("data", it->second);
     else session.getDynamicObject()->removeProperty ("image");
 }
 
@@ -1047,12 +1020,12 @@ juce::var SlicerAudioProcessor::snapshotSession() const
     set (s, "guides", ui.guides);
     if (ui.image != nullptr)
     {
-        var im = obj();                                           // the same fields as Circles
+        var im = obj();                                           // a link, like the samples (ixi-juce-guide §3)
+        if (ui.image->data.isEmpty()) set (im, "path", ui.image->path);
+        else                          set (im, "data", ui.image->data);   // from an old session: it keeps its copy
         set (im, "name", ui.image->name);
-        set (im, "id", ui.image->id);
         set (im, "amount", ui.imageAmount);
         set (im, "fit", ui.imageCrop ? "crop" : "stretch");
-        set (im, "data", ui.image->data);
         set (s, "image", im);
     }
 
@@ -1161,16 +1134,54 @@ bool SlicerAudioProcessor::applySession (const juce::var& o, const juce::File& s
     requestRestart();
     applySessionSamples (o, sessionFile);
 
-    if (const auto& im = o["image"]; im.isObject())
-    {
-        const auto data = im["data"].toString();
-        const auto image = ui.image != nullptr && ui.image->data == data ? ui.image : slicer::FieldImage::fromData (im["name"].toString(), data);
-        if (image == nullptr) lastMissingSamples.add (im["name"].toString());
-        setFieldImage (image, isNumber (im["amount"]) ? (float) (double) im["amount"] : slicer::FieldImage::kDefaultAmount,
-                       im["fit"].toString() == "crop");
-    }
-    else setFieldImage (nullptr, 0.0f, false);
+    applySessionImage (o, sessionFile);
     return true;
+}
+
+/** The file of a { path, name } of a session: the path if it exists, else the name next to the session file. Not there: an
+    empty File, and `name` says what to look for. */
+static juce::File resolveFile (const juce::var& item, const juce::File& sessionFile, juce::String& name)
+{
+    const auto path = item["path"].toString();
+    name = item["name"].toString();
+    if (name.isEmpty()) name = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
+    if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile()) return juce::File (path);
+    if (sessionFile != juce::File() && name.isNotEmpty() && sessionFile.getSiblingFile (name).existsAsFile())
+        return sessionFile.getSiblingFile (name);   // moved together with the session file
+    return {};
+}
+
+void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::File& sessionFile)
+{
+    using slicer::FieldImage;
+    const auto im = o["image"];
+    if (! im.isObject()) { setFieldImage (nullptr, 0.0f, false); return; }
+    const float amount = isNumber (im["amount"]) ? (float) (double) im["amount"] : FieldImage::kDefaultAmount;
+    const bool crop = im["fit"].toString() == "crop";
+
+    if (const auto data = im["data"].toString(); data.isNotEmpty() && im["path"].toString().isEmpty())
+    {
+        const auto copy = ui.image != nullptr && ui.image->data == data ? ui.image : FieldImage::fromData (im["name"].toString(), data);
+        if (copy == nullptr) lastMissingSamples.add (im["name"].toString());
+        setFieldImage (copy, amount, crop);
+        return;
+    }
+    juce::String name;
+    const auto file = resolveFile (im, sessionFile, name);
+    if (file == juce::File())
+    {
+        // the link stays, so that saving again does not lose it
+        if (name.isNotEmpty()) lastMissingSamples.add (name);
+        setFieldImage (name.isNotEmpty() ? FieldImage::link (name, im["path"].toString()) : nullptr, amount, crop);
+        return;
+    }
+    if (ui.image != nullptr && ui.image->image.isValid() && ui.image->id == FieldImage::idOf (file))
+    {
+        setFieldImage (ui.image, amount, crop);      // already there: switching sessions stays instant
+        return;
+    }
+    setFieldImage (FieldImage::link (file.getFileName(), file.getFullPathName()), amount, crop);
+    loadFieldImage (file, true);
 }
 
 void SlicerAudioProcessor::applySessionSamples (const juce::var& o, const juce::File& sessionFile)
@@ -1186,17 +1197,8 @@ void SlicerAudioProcessor::applySessionSamples (const juce::var& o, const juce::
     for (int i = 0; i < arr->size(); ++i)
     {
         const auto& item = (*arr)[i];
-        const auto path = item["path"].toString();
-        auto name = item["name"].toString();
-        if (name.isEmpty())
-            name = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
-
-        juce::File f;
-        if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile())
-            f = juce::File (path);
-        else if (sessionFile != juce::File() && name.isNotEmpty() && sessionFile.getSiblingFile (name).existsAsFile())
-            f = sessionFile.getSiblingFile (name);   // moved together with the session file
-
+        juce::String name;
+        const auto f = resolveFile (item, sessionFile, name);
         if (f == juce::File())
         {
             if (name.isNotEmpty()) lastMissingSamples.add (name);
@@ -1404,9 +1406,7 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
 {
     juce::ValueTree state ("SlicerState");
     state.setProperty ("version", 2, nullptr);
-    std::map<juce::String, juce::String> images;
-    if (ui.image != nullptr) images[ui.image->id] = ui.image->data;
-    state.setProperty ("session", juce::JSON::toString (withoutImageData (snapshotSession()), true), nullptr);   // includes the samples
+    state.setProperty ("session", juce::JSON::toString (snapshotSession(), true), nullptr);   // includes the samples
 
     // version 1 keys, so older builds still find their samples
     juce::StringArray paths;
@@ -1431,8 +1431,7 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
             auto* o = new juce::DynamicObject();
             o->setProperty ("key", key);
             o->setProperty ("file", entry.file.getFullPathName());
-            o->setProperty ("data", withoutImageData (entry.data));
-            if (const auto& im = entry.data["image"]; im.isObject()) images[im["id"].toString()] = im["data"].toString();
+            o->setProperty ("data", entry.data);
             list.add (juce::var (o));
         }
         state.setProperty ("sessions", juce::JSON::toString (juce::var (list), true), nullptr);
@@ -1441,7 +1440,6 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
-    appendImages (destData, images);
 }
 
 void SlicerAudioProcessor::setStateInformation (const void* data, int sizeInBytes)

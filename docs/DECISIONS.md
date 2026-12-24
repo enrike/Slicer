@@ -88,12 +88,13 @@ behave the same. Add a line whenever something new is decided.
 - **Background image** (shared rule from Circles, owner, 2026-12-24; ixi-juce-guide §3): SETTINGS, under Background: `Image`
   [Load Image / file name][x]; with an image, `Amount` (35 %) and `Fit` (Stretch / Crop). PNG or JPG, also dropped on the window
   (audio as before). Under everything in the field; never touches the sound. `Source/FieldImage.*`:
-  - The copy: up to 1600 px and 600 000 characters, JPEG 0.82 or PNG when transparent; EXIF orientation applied (phone photos);
-    more than 120 megapixels refused from the header. Own area filter, because JUCE's scaling loses thin lines (a stave).
-    Read on the loader thread; an image that arrives after a reset, a session or another choice is dropped.
-  - Sessions: `image: { name, id, amount, fit, data }`, as Circles. One that cannot be read is listed in "Missing: ...".
-  - Plugin state: written every second, so the images go once each, by `id`, **after** the XML (`appendImages`); older versions
-    ignore them.
+  - **Linked, not copied** (owner, 2026-12-24; before, never released, a copy went inside): sessions and plugin state carry
+    `image: { path, name, amount, fit }`, found like a sample (the path, else the name next to the session file). Not there: listed in
+    "Missing: ...", plain colour, the row shows the name and the link stays when saving again.
+  - Sessions and states of the builds that copied it (`data`; in the state, after the XML) still open, and keep their copy when saved.
+  - In memory 3840 px at most; EXIF orientation applied (phone photos); more than 120 megapixels refused from the header. Own area
+    filter, because JUCE's scaling loses thin lines (a stave). Read on the loader thread; an image that arrives after a reset, a
+    session or another choice is dropped; the same file, unchanged, is not read again when switching sessions.
   - The field scales it only when the image, Fit or size change; `reset to default` and `new session` remove it.
 - **Region (Start / End)** as Lauki, from the guide's `templates/ui/RegionEditor.h` (`Source/RegionEditor.h`,
   namespace `ui`): title + `Full` button, 120 bars, 12 px handles, no blue top/bottom lines; a click outside the
