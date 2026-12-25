@@ -101,6 +101,7 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     addChildComponent (toast);
     toast.relayout = [this] { toast.placeIn (field.getBounds()); };
     lastStatusSerial = proc.statusSerial.load();   // no toast for what happened before the editor opened
+    proc.takeNews();
     juce::LookAndFeel::setDefaultLookAndFeel (&lnf);
 
     logoLink = std::make_unique<LogoLink> (juce::ImageCache::getFromMemory (BinaryData::ixi_logo_png, BinaryData::ixi_logo_pngSize));
@@ -375,7 +376,9 @@ void SlicerAudioProcessorEditor::timerCallback()
         if (serial != lastStatusSerial)
         {
             lastStatusSerial = serial;
-            toast.show (proc.getStatus());
+            const auto news = proc.takeNews();
+            if (news.error.isNotEmpty()) toast.show (news.error, true);
+            if (news.text.isNotEmpty())  toast.show (news.text);          // waits if there is an error
             toast.toFront (false);
         }
     }
@@ -627,14 +630,14 @@ void SlicerAudioProcessorEditor::toggleRecording()
         if (proc.startRecording (&err))
             status ("Recording to " + proc.getRecordingFile().getFileName());
         else
-            status ("Recording failed: " + err);
+            status ("Recording failed: " + err, true);
         return;
     }
 
     if (proc.stopRecording() > 0)
         status ("Recording saved to " + proc.getRecordingFile().getFullPathName());
     else
-        status ("Nothing was recorded.");   // e.g. the audio engine was suspended; the empty file is deleted
+        status ("Nothing was recorded.", true);   // e.g. the audio engine was suspended; the empty file is deleted
 }
 
 //==============================================================================
@@ -642,6 +645,12 @@ void SlicerAudioProcessorEditor::toggleRecording()
 void SlicerAudioProcessorEditor::rebuildSessionList()
 {
     sidePanel.setSessions (proc.store.displayNames(), proc.store.selectedIndex());
+}
+
+/** The common session code only gives the text of its messages: whether it tells that something could not be done. */
+static bool isStoreError (const juce::String& msg)
+{
+    return msg.startsWith ("Could not ") || msg.contains (" Not Slicer sessions: ");
 }
 
 /** Applies a session of the list; returns the message (with the samples and the image that could not be found). */
@@ -656,7 +665,7 @@ static juce::String applyStoredSession (SlicerAudioProcessor& proc, int index)
 
 void SlicerAudioProcessorEditor::selectSession (int index)
 {
-    if (const auto msg = applyStoredSession (proc, index); msg.isNotEmpty()) status (msg);
+    if (const auto msg = applyStoredSession (proc, index); msg.isNotEmpty()) status (msg, isStoreError (msg) || ! proc.lastMissingSamples.isEmpty());
 }
 
 void SlicerAudioProcessorEditor::newSession()
@@ -691,7 +700,7 @@ void SlicerAudioProcessorEditor::saveSession()
     proc.store.saveWithDialog (chooser, lastDirectory, active != nullptr ? active->name : juce::String(), [this] (const juce::String& msg)
     {
         rebuildSessionList();
-        status (msg);
+        status (msg, isStoreError (msg));
     });
 }
 
@@ -699,10 +708,11 @@ void SlicerAudioProcessorEditor::importSession()
 {
     proc.store.importWithDialog (chooser, lastDirectory, [this] (int index, const juce::String& msg)
     {
-        if (index < 0) { status (msg); return; }
+        if (index < 0) { status (msg, isStoreError (msg)); return; }
         const auto applied = applyStoredSession (proc, index);      // the first imported session becomes the current one
         rebuildSessionList();
-        status (proc.lastMissingSamples.isEmpty() ? msg : msg + " " + applied);
+        const bool missing = ! proc.lastMissingSamples.isEmpty();
+        status (missing ? msg + " " + applied : msg, missing || isStoreError (msg));
     });
 }
 

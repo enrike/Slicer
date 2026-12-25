@@ -51,6 +51,11 @@ behave the same. Add a line whenever something new is decided.
   radius 6, white 12 px bold text; 2.4 s then a 180 ms fade; a new one replaces the old one), no
   status line. Short English sentences ending with a period, names in quotes, "·" as separator:
   `Session "drums" loaded. Missing: kick.wav.` Same component as Lauki (guide templates/ui/Toast.h).
+- **Errors are red and stay 5 s** (owner, 2026-12-25, first asked for here; ixi-juce-guide §3): what could not be done or found: "Missing: ...",
+  "Could not ...", too long or no memory, no audio input to sample, "Recording failed", "Nothing was recorded.", files that are not
+  Slicer sessions. Grey: "Nothing recorded: the signal never reached the Start at level", sampling only the output for lack of an input
+  ("Input + Slicer output"), "Load a sample first." A message posted just after an error waits until the error has been there 2.4 s
+  (`takeNews` keeps the error apart, or the next message could replace it before it is shown).
 - Randomising positions is called **Scramble** (section title); its buttons say only what they
   scramble ("White", "Layers (L)", "All (Layers + Control)"), no "Rnd" / "Random" prefix.
 - No bold text in the side panel, nor in the top bar's master box (Vol, its dB value, the L / R peaks; as Lauki).

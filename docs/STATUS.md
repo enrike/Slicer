@@ -57,17 +57,18 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: 83406f6**: read up to there. Slicer has all of it except (rows of its `SYNC.md`):
+- **Guide: 1f85c9d**: read up to there. Slicer has all of it except (rows of its `SYNC.md`):
   - 9, the four presets; 12, sliders pixel by pixel; 13, seven more scales: see "Next".
-  - `check-guide.sh` says that `RegionEditor.h` and `Toast.h` differ: only the licence header and comments, the `#include` and the namespace (Slicer has
+  - `check-guide.sh` says that `RegionEditor.h` differs: only the licence header and comments, the `#include` and the namespace (Slicer has
     its own `UiKit.h`), the code is the same. Pending: `Source/look/IxiUiKit.h` is in Slicer now (for SessionRow), so `UiKit.h` can be built on it and
-    these two copied as they are.
-- **Errors in red** (owner, 2026-12-25): toasts for errors in #be123c and 5 s. Asked for in Slicer; since 1f85c9d it is in the guide (§3, `Toast.h`),
-  also that a normal message waits 2.4 s before covering an error. **Not done in Slicer yet**: confirm with the owner.
+    it copied as it is.
+- **Errors in red** (owner, 2026-12-25; guide §3, `Toast.h`): done, branch `error-toasts` (on top of `session-store`; local, not pushed, not
+  tried by the owner): see DECISIONS "Look". `SessionStore` gives only the text of its messages, so the editor tells its errors by their text
+  (`isStoreError`): it would be cleaner if the template said it.
 - **Next; confirm each one with the owner before starting**, in this order:
   1. Done, merged in PR #45: the Gain and Start at sliders in SAMPLING 1 px apart (guide §3 "Side panel measures").
   2. Done, branch `guide-notes`: "The common line comes first" and "In line with the guide" in CLAUDE.md.
-  3. Done, branch `session-store` (on top of `guide-notes`; local, not pushed, not tried by the owner): the guide's common session code. Nothing was missing in the
+  3. Done, branch `session-store` (on top of `guide-notes`; pushed, build 51785453978, not tried by the owner yet): the guide's common session code. Nothing was missing in the
      template: with the image linked, only old sessions with a copy inside put it in the XML of the state.
   4. Then the presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets`; the owner listens before the merge.
      They touch neither the samples nor the user's background image (today a session without `image` removes it).

@@ -24,7 +24,8 @@
 #include "Widgets.h"
 #include "InspectorPanel.h"
 #include "ui/ReselectComboBox.h"
-#include "Toast.h"
+#include "session/SessionRow.h"
+#include "ui/Toast.h"
 #include "FieldComponent.h"
 #include <sys/resource.h>
 #include <map>
@@ -546,6 +547,31 @@ static void testBackgroundImage (const juce::File& outDir)
         unreadable["image"].getDynamicObject()->setProperty ("path", bad.getFullPathName());
         check (q.applySession (unreadable) && waitFor2 ([&] { return q.getStatus() == "Could not read the image bad.png"; }) && q.snapshotSession()["image"]["path"].toString() == bad.getFullPathName(),
                "a broken file in a session is reported, and its link stays");
+    }
+
+    // errors are told apart from the other messages
+    {
+        ixi::SessionRow* row = nullptr;
+        std::function<void (juce::Component&)> look = [&] (juce::Component& c) { if (auto* x = dynamic_cast<ixi::SessionRow*> (&c)) row = x; for (auto* ch : c.getChildren()) look (*ch); };
+        look (*panel);
+        p->store.sessions["gone.json"] = { {}, gone };
+        p->store.sessions["good.json"] = { {}, session };
+        p->takeNews();
+        if (row != nullptr) { row->setSessions (p->store.displayNames(), -1); row->combo.itemChosen (1); }
+        auto news = p->takeNews();
+        check (row != nullptr && news.error == "Session \"gone\" loaded. Missing: edges.png." && news.text.isEmpty(), "a session with something missing is told as an error (" + news.error + ")");
+        if (row != nullptr) row->combo.itemChosen (2);
+        news = p->takeNews();
+        check (news.error.isEmpty() && news.text == "Session \"good\" loaded.", "... and a whole one is not");
+        p->postStatus ("Could not", true); p->postStatus ("then");
+        news = p->takeNews();
+        check (news.error == "Could not" && news.text == "then" && p->takeNews().error.isEmpty(), "a message just after an error does not hide it");
+        p->loadSampleFiles ({ bad });
+        juce::String seen;
+        waitFor ([&] { seen += p->takeNews().error; return seen.isNotEmpty(); });
+        check (seen.startsWith ("Could not read \"bad.png\""), "a sample that cannot be read is an error");
+        p->store.sessions.clear();
+        p->store.selected = {};
     }
 
     // plugin state
@@ -1405,9 +1431,9 @@ int main (int argc, char** argv)
         render (*proc, out, 30);
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc->createEditor());
         ed->setSize (1360, 800);
-        ui::Toast* toast = nullptr;
+        ixi::Toast* toast = nullptr;
         for (auto* c : ed->getChildren())
-            if ((toast = dynamic_cast<ui::Toast*> (c)) != nullptr) break;
+            if ((toast = dynamic_cast<ixi::Toast*> (c)) != nullptr) break;
         waitFor ([] { return false; }, 300);
         check (toast != nullptr && ! toast->isVisible(), "no toast when the editor opens");
         check (toast != nullptr && toast->getRight() <= 1360 - 290 - 16 + 1 && toast->getBottom() <= 800 - 16,
@@ -1603,7 +1629,8 @@ int main (int argc, char** argv)
                 if (back.getSize() < 100) ++badStates;
                 juce::Thread::sleep (1);
             }
-            proc->postStatus ("Session \"drums\" loaded. Missing: kick.wav.");
+            proc->postStatus ("Session \"drums\" loaded. Missing: kick.wav.", true);
+            proc->postStatus ("Loading \"snare.wav\".");   // at once: it must not hide the error
             juce::Thread::sleep (400);   // the editor picks it up at its next tick
             done = true;
             juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
@@ -1621,11 +1648,12 @@ int main (int argc, char** argv)
         check (done.load(), "300 set/get state calls from a host thread while the editor runs");
         check (badStates == 0, "the state always comes back");
         check ((int) proc->getParam ("layers") == 3, "the last state set wins");
-        ui::Toast* toast = nullptr;
+        ixi::Toast* toast = nullptr;
         for (auto* c : win->getChildren())
-            if ((toast = dynamic_cast<ui::Toast*> (c)) != nullptr) break;
+            if ((toast = dynamic_cast<ixi::Toast*> (c)) != nullptr) break;
         check (toast != nullptr && toast->isVisible() && toast->text == "Session \"drums\" loaded. Missing: kick.wav.",
                "messages show as a toast (" + (toast ? toast->text : juce::String()) + ")");
+        check (toast != nullptr && toast->isError(), "an error is red, and the message after it waits");
         if (toast != nullptr)
         {
             const auto shot = win->createComponentSnapshot (win->getLocalBounds(), true, 2.0f);

@@ -642,7 +642,7 @@ void SlicerAudioProcessor::loadSampleFiles (const juce::Array<juce::File>& files
             std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (f));
             if (reader == nullptr || reader->lengthInSamples < 2)
             {
-                postStatus ("Could not read \"" + f.getFileName() + "\". Try wav, aiff, flac, mp3 or ogg.");
+                postStatus ("Could not read \"" + f.getFileName() + "\". Try wav, aiff, flac, mp3 or ogg.", true);
                 continue;
             }
             // The whole file is decoded into memory (float): a long recording takes gigabytes, and the
@@ -653,7 +653,7 @@ void SlicerAudioProcessor::loadSampleFiles (const juce::Array<juce::File>& files
                 || reader->lengthInSamples > std::numeric_limits<int>::max())
             {
                 postStatus ("\"" + f.getFileName() + "\" is too long (or damaged): samples can be up to "
-                            + juce::String (kMaxSampleMinutes) + " minutes.");
+                            + juce::String (kMaxSampleMinutes) + " minutes.", true);
                 continue;
             }
 
@@ -666,7 +666,7 @@ void SlicerAudioProcessor::loadSampleFiles (const juce::Array<juce::File>& files
             }
             catch (const std::bad_alloc&)
             {
-                postStatus ("Not enough memory to load \"" + f.getFileName() + "\".");
+                postStatus ("Not enough memory to load \"" + f.getFileName() + "\".", true);
                 continue;
             }
             constexpr int chunk = 1 << 20;
@@ -864,7 +864,7 @@ void SlicerAudioProcessor::loadFieldImage (const juce::File& file, bool fromSess
         auto image = slicer::FieldImage::fromFile (file);
         if (image == nullptr)
         {
-            postStatus ("Could not read the image " + file.getFileName());
+            postStatus ("Could not read the image " + file.getFileName(), true);
             return;
         }
         {
@@ -932,13 +932,21 @@ static void restoreImageData (juce::var& session, const std::map<juce::String, j
 }
 
 //==============================================================================
-void SlicerAudioProcessor::postStatus (const juce::String& text)
+void SlicerAudioProcessor::postStatus (const juce::String& text, bool isError)
 {
     {
         const juce::ScopedLock sl (statusLock);
         statusText = text;
+        statusIsError = isError;
+        if (isError) newError = text;
     }
     ++statusSerial;
+}
+
+SlicerAudioProcessor::News SlicerAudioProcessor::takeNews()
+{
+    const juce::ScopedLock sl (statusLock);
+    return { std::exchange (newError, {}), statusIsError ? juce::String() : statusText };
 }
 
 juce::String SlicerAudioProcessor::getStatus() const
@@ -1322,11 +1330,11 @@ void SlicerAudioProcessor::startSampler()
     if (src != RecSource::Output && recorder.numInputs() == 0)
     {
         const juce::String msg ("No audio input: enable one in Options > Audio/MIDI Settings (in a plugin, give Slicer an input in the host)");
-        if (src != RecSource::InputPlusOutput) { postStatus (msg + ", or sample the Slicer output."); return; }
+        if (src != RecSource::InputPlusOutput) { postStatus (msg + ", or sample the Slicer output.", true); return; }
         postStatus (msg + ": sampling the Slicer output only.");
     }
     juce::String error;
-    if (! recorder.start (nextRecordingFile(), error)) { postStatus ("Cannot sample: " + error + "."); return; }
+    if (! recorder.start (nextRecordingFile(), error)) { postStatus ("Cannot sample: " + error + ".", true); return; }
     ++samplerVersion;
 }
 

@@ -200,7 +200,11 @@ public:
 
     //==============================================================================
     // Status line (shown in the top bar)
-    void postStatus (const juce::String& text);
+    /** isError: something could not be done or found; shown in red and longer (ixi-juce-guide §3). */
+    void postStatus (const juce::String& text, bool isError = false);
+    /** What the editor has not shown yet. The error comes apart, so that a message posted just after it does not hide it. */
+    struct News { juce::String error, text; };
+    News takeNews();
     juce::String getStatus() const;
     std::atomic<int> statusSerial { 0 };
 
@@ -340,6 +344,8 @@ private:
     // status --------------------------------------------------------------------
     mutable juce::CriticalSection statusLock;
     juce::String statusText { "No sample loaded" };
+    juce::String newError;                                // under statusLock: posted and not shown yet
+    bool statusIsError = false;                           // under statusLock: statusText is an error
 
     // recording -----------------------------------------------------------------
     juce::TimeSliceThread writerThread { "Slicer WAV writer" };
