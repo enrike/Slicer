@@ -171,7 +171,7 @@ public:
 
     /** Background image: read on the loader thread, shown when it is ready (keeps Amount and Fit). One that cannot be
         read leaves the current one. */
-    void loadFieldImage (const juce::File&);
+    void loadFieldImage (const juce::File&, bool fromSession = false);   // fromSession: no message when it is shown
     void removeFieldImage();
     void takeNewImage();              // message thread: shows the image that was read, if any (the async update calls it)
 
@@ -207,12 +207,11 @@ public:
     // Sessions (JSON, compatible with the web version's schema v2)
     // A session also lists the loaded samples ("samples" / "activeSample", ignored by the web
     // version). Applying one reloads them, unless the same files are already loaded; missing
-    // files are looked for by name next to sessionFile and reported in lastMissingSamples.
+    // files are looked for by name next to sessionFile and reported in lastMissingSamples. The background
+    // image is linked in the same way.
     juce::var snapshotSession() const;
     bool applySession (const juce::var& session, const juce::File& sessionFile = {});
     static bool isSessionObject (const juce::var& v);
-    /** Before a session read from a file goes to the list: the id of its background image, from its data. */
-    static void prepareSessionImage (juce::var& session);
     juce::StringArray lastMissingSamples;
 
     /** Back to the default state (parameters, boxes, locks, colours, view settings).
@@ -282,6 +281,7 @@ private:
     juce::CriticalSection newImageLock;
     std::shared_ptr<const slicer::FieldImage> newImage; // under newImageLock: read, waiting for the message thread
     int newImageTicket = -1;                            // under newImageLock
+    bool newImageFromSession = false;                   // under newImageLock
     std::atomic<int> imageTicket { 0 };                 // bumped by every change: a file read too late is dropped
     juce::CriticalSection stateCacheLock;
     juce::MemoryBlock stateCache, pendingState;         // under stateCacheLock
@@ -289,6 +289,7 @@ private:
 
     void rebuildBoxes (int count, const juce::Array<juce::var>* custom);
     void applySessionSamples (const juce::var& session, const juce::File& sessionFile);
+    void applySessionImage (const juce::var& session, const juce::File& sessionFile);
     void requestRestart()                               { restartRequested.store (true); }
 
     // Direct pointers to the parameter values (no string look-ups on hot paths).

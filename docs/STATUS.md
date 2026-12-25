@@ -2,7 +2,7 @@
 
 Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.md.
 
-## Where things are (2026-12-23)
+## Where things are (2026-12-24)
 
 - The repository is now **enrike/Slicer** (renamed from `enrike/slicer`; GitHub redirects the old name).
 - Latest release: **v0.4.1** (https://github.com/enrike/Slicer/releases/tag/v0.4.1, tag `v0.4.1` = 0d92595,
@@ -43,7 +43,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
   Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
   owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
-- `main` = PR #43. Release v0.4.2 (pitch numbers + Rec WAV without dialog + SAMPLING Gain + full screen + cards that fold) only when the owner asks.
+- `main` = PR #44. Release v0.4.2 (pitch numbers + Rec WAV without dialog + SAMPLING Gain + full screen + cards that fold + background image) only when the owner asks.
 - **"Idle = no repaints" test** (owner, 2026-12-23; in Slicer only: not in the guide, not sent to the other apps
   unless the owner asks), merged in PR #40. SlicerTest section "Idle":
   the editor in a real window, a sample loaded, stopped, Box speed 0, processBlock running; settles 1.5 s, then
@@ -55,16 +55,18 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - Seen once in ~20 runs, with several copies running at once: "switching session while playing keeps playing"
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
-- **Background image** (owner, 2026-12-24; guide §3, first in Circles), branch `background-image`, finished, all tests pass, not merged; the owner has not
-  tried a build of it yet: see DECISIONS.
+- **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
+  PR #44, not released yet: see DECISIONS. Then changed in the guide: **linked, not copied**; done in branch `linked-image` (local, on
+  top of `sampling-sliders`; not pushed, not tried by the owner). v0.4.2 should wait for it.
 - **Next, asked for by messages from the guide, Lauki and Circles sessions (2026-12-24); confirm with the owner first**, in this order:
-  1. The Gain and Start at sliders in SAMPLING closer together: 1 px between slider rows (guide §3 "Side panel measures"). A commit apart.
+  1. Done, branch `sampling-sliders` (local, not pushed): the Gain and Start at sliders in SAMPLING 1 px apart (guide §3 "Side panel
+     measures").
   2. Copy "The common line comes first" from the guide's `templates/CLAUDE.md` to CLAUDE.md (only the guide's session edits the guide;
      proposals go to it), and write here with which guide commit Slicer is up to date. Not reviewed yet beyond d110f38, except for these points.
   3. Own session code -> the guide's `templates/session/SessionStore.h` + `SessionRow.h`, copied unchanged (guide §5 "One session code"),
      in a commit of its own, with a test that opens a state written by v0.4.1. `setNewSessionTooltip`: new session also removes the
-     samples. Check that it can keep the background images out of the XML (`appendImages`, `prepareSessionImage`); if not, propose the
-     change to the guide's session.
+     samples. The background image is linked now: use the store's `resolveFile` in place of ours in
+     PluginProcessor.cpp. States of the unreleased builds that copied the image need `readImages` / `restoreImageData` before `fromState`.
   4. Then the presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets`; the owner listens before the merge.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.

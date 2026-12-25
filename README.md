@@ -106,7 +106,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 |------|----------|
 | `Source/SlicerModel.h` | Pure maths ported 1:1 from the JS (`sl`, `getRate`, pitch ↔ Y mapping, snap, bounce/warp) |
 | `Source/PluginProcessor.*` | Audio engine (8 looping voices = `AudioBufferSourceNode` + `StereoPannerNode`), parameters, sample library, JSON sessions, WAV recording, Sampling, plugin state |
-| `Source/FieldImage.*` | Background image: the copy that goes in the sessions, decoding, scaling |
+| `Source/FieldImage.*` | Background image: reading the file, scaling |
 | `Source/SampleRecorder.*` | Sampling recorder (input / output into `Music/Slicer/recordings/rec-NNN.wav`), same as Lauki's |
 | `Source/FieldComponent.*` | The 2D control field (canvas): layers, nodes, links, guides, marquee, HUD |
 | `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Sessions / Settings (the last three fold) |

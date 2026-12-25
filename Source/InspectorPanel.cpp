@@ -664,7 +664,7 @@ public:
         {
             lastImage = id;
             fitImageName();
-            imageBtn.setTooltip (im != nullptr ? im->name + ". Click to choose another" : juce::String ("Load a PNG or JPG (also: drop it on the window)"));
+            imageBtn.setTooltip (im != nullptr ? im->name + (im->image.isValid() ? "" : " could not be found or read") + ". Click to choose another" : juce::String ("Load a PNG or JPG (also: drop it on the window)"));
         }
         if (! amount.isMouseButtonDown()) amount.setValue (proc.ui.imageAmount, juce::dontSendNotification);
         amountVal.setText (juce::String (juce::roundToInt (proc.ui.imageAmount * 100.0f)) + "%");
@@ -837,7 +837,7 @@ public:
             place (recGainLbl, row.removeFromLeft (52));
             place (recGainVal, row.removeFromRight (54));
             place (recGain, row.reduced (4, 0));
-            y += smallH + mt;
+            y += smallH + 1;   // slider rows are 1 px apart (ixi-juce-guide §3 "Side panel measures")
             row = { x0, y, w, smallH };
             place (recStartLbl, row.removeFromLeft (52));
             place (recStartVal, row.removeFromRight (54));

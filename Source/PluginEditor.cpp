@@ -763,9 +763,8 @@ void SlicerAudioProcessorEditor::importSession()
                               juce::StringArray skipped;
                               for (const auto& f : picked)
                               {
-                                  auto parsed = juce::JSON::parse (f.loadFileAsString());
+                                  const auto parsed = juce::JSON::parse (f.loadFileAsString());
                                   if (! SlicerAudioProcessor::isSessionObject (parsed)) { skipped.add (f.getFileName()); continue; }
-                                  SlicerAudioProcessor::prepareSessionImage (parsed);
                                   const juce::ScopedLock sl (proc.sessionsLock);
                                   proc.sessions[f.getFileName()] = { f, parsed };
                                   if (firstKey.isEmpty()) firstKey = f.getFileName();
