@@ -857,7 +857,7 @@ void SlicerAudioProcessor::setFieldImage (std::shared_ptr<const slicer::FieldIma
 {
     ++imageTicket;
     ui.image = std::move (image);
-    ui.imageAmount = ui.image != nullptr ? juce::jlimit (0.0f, 1.0f, amount) : slicer::FieldImage::kDefaultAmount;
+    ui.imageAmount = ui.image != nullptr ? juce::jlimit (0.0f, 1.0f, amount) : ixi::BackImage::kDefaultAmount;
     ui.imageCrop = ui.image != nullptr && crop;
 }
 
@@ -1160,7 +1160,7 @@ void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::Fi
     const auto im = o["image"];
     if (! im.isObject() && ! o.hasProperty ("samples")) return;      // a preset: the user's image stays (ixi-juce-guide §5)
     if (! im.isObject()) { setFieldImage (nullptr, 0.0f, false); return; }
-    const float amount = isNumber (im["amount"]) ? (float) (double) im["amount"] : FieldImage::kDefaultAmount;
+    const float amount = isNumber (im["amount"]) ? (float) (double) im["amount"] : ixi::BackImage::kDefaultAmount;
     const bool crop = im["fit"].toString() == "crop";
 
     if (const auto data = im["data"].toString(); data.isNotEmpty() && im["path"].toString().isEmpty())

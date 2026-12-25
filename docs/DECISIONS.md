@@ -58,9 +58,8 @@ behave the same. Add a line whenever something new is decided.
   (`takeNews` keeps the error apart, or the next message could replace it before it is shown).
 - **The look, the cards that fold and Region are the guide's files** (2026-12-25), without changes; `UiKit.h` keeps only the short name `ui`. A closed
   card's title is the shared `FoldHead`: its triangle and text are 2 px to the right of the old ones, and it no longer darkens under the mouse.
-- **The background image keeps Slicer's own code** (`FieldImage`), not the guide's `BackImage.h`: with a score (3300 x 2550, 2 px lines) on a field 740 px
-  high, the lines of `BackImage::draw` come out uneven (ink per line 0.19 to 1.00) and Slicer's even (0.57 to 0.59), because it averages
-  the whole area of each pixel. Proposed to the guide on 2026-12-25; when its template does it, copy it and remove `FieldImage`'s.
+- **The background image is read and drawn by the guide's `BackImage.h`** (2026-12-25), whose reduction came from Slicer: it averages the whole area of
+  each pixel, so that the thin lines of a score come out even. `FieldImage.h` keeps only what Slicer needs: name, link and id.
 - **A click on an empty part of the panel** gives the keyboard to nobody (guide §10): the first menu took it, and with it the arrow keys.
 - **Sliders move pixel by pixel** (guide §3): no steps in Box speed (nor in its host parameter), Amount, Gain and Start at. The values shown are rounded.
 - **Pitch Range has round thumbs** (owner, 2026-12-25), 13 px like every other slider and the other apps; they were rectangles.

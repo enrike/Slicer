@@ -166,7 +166,7 @@ public:
         int animationFps = 15;            // redraw rate of moving boxes / playheads (interaction stays at 60); fixed, not in the UI
         std::vector<juce::Colour> layerColours;
         std::shared_ptr<const slicer::FieldImage> image;   // behind the field; only seen, never heard
-        float imageAmount = slicer::FieldImage::kDefaultAmount;
+        float imageAmount = ixi::BackImage::kDefaultAmount;
         bool imageCrop = false;           // false: stretched to the field
     } ui;
 

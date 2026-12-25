@@ -207,7 +207,10 @@ void FieldComponent::paint (juce::Graphics& g)
     {
         juce::Graphics bg (background);
         bg.fillAll (proc.ui.background);
-        paintImage (bg, iw, ih);
+        if (const auto& im = proc.ui.image; im != nullptr && im->image.isValid())
+            ixi::BackImage::draw (bg, juce::Rectangle<int> (iw, ih).toFloat(), im->image, proc.ui.imageAmount, proc.ui.imageCrop, scaledImage);
+        else
+            scaledImage = {};
         bg.addTransform (toPhysical);
         paintBackground (bg);
         backgroundDirty = false;
@@ -233,29 +236,6 @@ void FieldComponent::paint (juce::Graphics& g)
         g.setColour (kPlayheadRed.withMultipliedAlpha (ph.alpha));
         g.fillRect (juce::Rectangle<float> (ph.x - 0.5f, (float) i * bh, 1.5f, bh));
     }
-}
-
-/** The user's picture over the background colour, in physical pixels. It is scaled only when it, its Fit or the size
-    changes, not when Amount or anything else in the background does. */
-void FieldComponent::paintImage (juce::Graphics& g, int w, int h)
-{
-    const auto& im = proc.ui.image;
-    if (im == nullptr || ! im->image.isValid()) { scaledImage = {}; scaledFrom = nullptr; return; }
-    if (scaledFrom != im || scaledCrop != proc.ui.imageCrop || scaledImage.getWidth() != w || scaledImage.getHeight() != h)
-    {
-        auto area = im->image.getBounds().toDouble();
-        if (proc.ui.imageCrop)
-        {
-            const double k = std::max (w / area.getWidth(), h / area.getHeight());
-            area = area.withSizeKeepingCentre (w / k, h / k);
-        }
-        scaledImage = slicer::resample (im->image, area, w, h);
-        scaledFrom = im;
-        scaledCrop = proc.ui.imageCrop;
-    }
-    g.setOpacity (proc.ui.imageAmount);
-    g.drawImageAt (scaledImage, 0, 0);
-    g.setOpacity (1.0f);
 }
 
 void FieldComponent::paintBackground (juce::Graphics& g)
