@@ -208,7 +208,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SlicerAudioProcessor::create
         for (const auto& sc : kScales) names.add (sc.name);
         layout.add (std::make_unique<AudioParameterChoice> (pid ("scale"), "Scale", names, kDefaultScale));
     }
-    layout.add (std::make_unique<AudioParameterFloat> (pid ("boxSpeed"), "Box Speed", NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.0f));
+    layout.add (std::make_unique<AudioParameterFloat> (pid ("boxSpeed"), "Box Speed", NormalisableRange<float> (0.0f, 1.0f, 0.0f), 0.0f));
     layout.add (std::make_unique<AudioParameterInt> (pid ("layers"), "Layers", kMinLayers, kMaxLayers, kMaxLayers));
     layout.add (std::make_unique<AudioParameterFloat> (pid ("clipStart"), "Region Start", NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
     layout.add (std::make_unique<AudioParameterFloat> (pid ("clipEnd"), "Region End", NormalisableRange<float> (0.0f, 1.0f, 0.001f), 1.0f));

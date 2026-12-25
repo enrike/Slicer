@@ -362,7 +362,7 @@ public:
         recGain.setSliderStyle (juce::Slider::LinearHorizontal);
         recGain.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         recGain.setWantsKeyboardFocus (false);
-        recGain.setRange (slicer::kRecGainMinDb, slicer::kRecGainMaxDb, 0.1);
+        recGain.setRange (slicer::kRecGainMinDb, slicer::kRecGainMaxDb, 0.0);     // pixel by pixel (ixi-juce-guide §3)
         recGain.setTooltip (recGainLbl.getTooltip());
         recGain.onValueChange = [this]
         {
@@ -375,7 +375,7 @@ public:
         recThreshold.setSliderStyle (juce::Slider::LinearHorizontal);
         recThreshold.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         recThreshold.setWantsKeyboardFocus (false);
-        recThreshold.setRange (slicer::kRecThresholdOff, 0.0, 1.0);
+        recThreshold.setRange (slicer::kRecThresholdOff, 0.0, 0.0);
         recThreshold.setDoubleClickReturnValue (true, slicer::kRecThresholdOff);
         recThreshold.setTooltip (recStartLbl.getTooltip());
         recThreshold.onValueChange = [this]
@@ -450,7 +450,7 @@ public:
         amount.setSliderStyle (juce::Slider::LinearHorizontal);
         amount.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         amount.setWantsKeyboardFocus (false);
-        amount.setRange (0.0, 1.0, 0.01);
+        amount.setRange (0.0, 1.0, 0.0);
         amount.setDoubleClickReturnValue (true, slicer::FieldImage::kDefaultAmount);
         amount.setTooltip ("How much of the image shows over the background colour (double-click: 35%)");
         amount.onValueChange = [this]
