@@ -295,6 +295,20 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     auto* gain = slider (slicer::kRecGainMinDb);
     auto* startAt = slider (slicer::kRecThresholdOff);
     check (gain != nullptr && startAt != nullptr && startAt->getY() == gain->getBottom() + 1, "SAMPLING: the Gain and Start at rows are 1 px apart");
+    {
+        juce::StringArray coarse;
+        int count = 0;
+        std::function<void (juce::Component&)> look = [&] (juce::Component& c)
+        {
+            if (auto* s = dynamic_cast<juce::Slider*> (&c)) { ++count; if (s->getInterval() > s->getRange().getLength() / 400.0) coarse.add (juce::String (s->getInterval())); }
+            for (auto* ch : c.getChildren()) look (*ch);
+        };
+        look (*panel);
+        check (count == 4 && coarse.isEmpty(), "the panel's sliders move pixel by pixel (" + juce::String (count) + ")");
+        proc.setParam ("boxSpeed", 0.12345f);
+        check (std::abs (proc.getParam ("boxSpeed") - 0.12345f) < 1.0e-5f, "... and Box Speed is not rounded by the host parameter");
+        proc.setParam ("boxSpeed", 0.0f);
+    }
     click (*heads[P::kSessionsCard]);
     click (*heads[P::kSamplingCard]);
     check (! save->getParentComponent()->isVisible() && heads[2]->getY() == y, "clicking again closes them");
@@ -861,17 +875,37 @@ int main (int argc, char** argv)
         mp.grid = slicer::PitchGrid::Off;
         check (std::abs (slicer::layerSemitones (mp, 1) - 3.5) < 1e-6, "grid off: layer 1 = base + spread (3.5 st)");
         mp.grid = slicer::PitchGrid::Scale; mp.scale = 1;   // Major
+        auto inScale = [] (double st, int scale)
+        {
+            bool found = false;
+            ixi::forEachScaleNote (scale, st - 1.0, st + 1.0, [&] (double note, bool) { found = found || std::abs (note - st) < 1e-9; });
+            return found;
+        };
         bool allInScale = true;
         for (int i = 0; i < slicer::kMaxLayers; ++i)
         {
             const double st = slicer::layerSemitones (mp, i);
-            allInScale = allInScale && std::abs (st - std::round (st)) < 1e-9 && slicer::inScale ((int) st, 1);
+            allInScale = allInScale && inScale (st, 1);
         }
         check (allInScale, "scale grid: every layer plays a note of the scale");
         check (std::abs (slicer::layerSemitones (mp, 0) - 2.0) < 1e-9 && std::abs (slicer::layerSemitones (mp, 2) - 5.0) < 1e-9,
                "scale grid: Major from +2 st by +1.5 st gives 2, ..., 5");
-        check (slicer::snapToScale (1.4, 6) == 0 && slicer::snapToScale (1.6, 6) == 3, "minor pentatonic snaps to the nearest note");
+        check (std::abs (slicer::snapToScale (1.4, 6)) < 1e-9 && std::abs (slicer::snapToScale (1.6, 6) - 3.0) < 1e-9, "minor pentatonic snaps to the nearest note");
         check (std::abs (slicer::snapToScale (-1.0, 1) + 1.0) < 1e-9, "scale grid works below the sample's pitch");
+        check (slicer::kNumScales == 16 && juce::String (slicer::kScales[6].id) == "minpenta" && juce::String (slicer::kScales[8].id) == "whole"
+                   && juce::String (slicer::kScales[9].id) == "phrygian" && juce::String (slicer::kScales[15].id) == "diminished", "sixteen scales, the new ones after the old ones");
+        {
+            auto pelog = mp;
+            pelog.scale = 12;
+            pelog.nodes[2] = { 0.5f, 0.5f };
+            pelog.nodes[2].y = (float) slicer::snapGreyNodeY (pelog, slicer::semitonesToNormY (pelog, 1.0), 700.0);
+            check (std::abs (slicer::normYToSemitones (pelog, pelog.nodes[2].y) - 1.2) < 1e-4 && std::abs (slicer::layerSemitones (pelog, 0) - 1.2) < 1e-9,
+                   "Pelog: its notes lie between semitones, for the Grey node and for what sounds");
+            bool all = true;
+            for (int sc = 0; sc < slicer::kNumScales; ++sc)
+                for (double st = -36; st <= 36; st += 0.37) all = all && inScale (slicer::snapToScale (st, sc), sc) && std::abs (slicer::snapToScale (st, sc) - st) <= 2.5;
+            check (all, "every scale: any pitch lands on its nearest note");
+        }
         mp.grid = slicer::PitchGrid::Harmonic;
         // -12..+12: harmonics of -12 st are -12, 0, +7.02, +12 (h1..h4)
         check (slicer::harmonicCount (mp) == 4, "harmonic grid: 4 harmonics fit in -12..+12");

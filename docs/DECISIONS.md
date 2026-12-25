@@ -56,6 +56,7 @@ behave the same. Add a line whenever something new is decided.
   Slicer sessions. Grey: "Nothing recorded: the signal never reached the Start at level", sampling only the output for lack of an input
   ("Input + Slicer output"), "Load a sample first." A message posted just after an error waits until the error has been there 2.4 s
   (`takeNews` keeps the error apart, or the next message could replace it before it is shown).
+- **Sliders move pixel by pixel** (guide §3): no steps in Box speed (nor in its host parameter), Amount, Gain and Start at. The values shown are rounded.
 - **Pitch Range has round thumbs** (owner, 2026-12-25), 13 px like every other slider and the other apps; they were rectangles.
 - Randomising positions is called **Scramble** (section title); its buttons say only what they
   scramble ("White", "Layers (L)", "All (Layers + Control)"), no "Rnd" / "Random" prefix.
@@ -205,6 +206,12 @@ behave the same. Add a line whenever something new is decided.
 - Cents: the old snap, Grey node only. Sessions: `pitchGrid` / `scale` (ids); `snapGrid` still
   written (true = Cents) and read from web / older sessions.
 - The grid lines are drawn on the field with the guides (root / octaves stronger).
+- **Seven more scales** (guide §3, owner, 2026-12-25): Phrygian, Spanish, Harmonic minor, Pelog, Iwato, Bhairav, Diminished, after the old ones. The
+  code is the guide's `PitchGrid.h`, copied. Pelog has its real tuning (0, 120, 270, 670, 785 cents): its lines, the Grey node and the layers fall
+  between semitones. Sessions and states keep the scale by its id or number, so they open the same; **`Scale` automation recorded in a DAW
+  may change scale** (the host keeps it as 0..1): say it in the Release notes.
+- With Scale, a wide spread takes the layers past the Pitch Range, as always here; the guide keeps quantised pitches inside it. Not changed, because the
+  sessions already made would sound different.
 - **Pitch numbers** (shared rule from SpinDrum, owner, 2026-12-22; ixi-juce-guide §3): at least 3 numbered
   references are always in view, whatever the Pitch Range. The step is the widest of 12, 6, 3, 1 or 0.5 st that
   leaves 3 numbers where they fit (16 px from the edges), else 0.1 st: ±12 shows -6, 0st, +6; -2..+5 every

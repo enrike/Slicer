@@ -429,8 +429,7 @@ void FieldComponent::drawPitchGrid (juce::Graphics& g, const ModelParams& mp, fl
 
     if (mp.grid == PitchGrid::Scale)
     {
-        for (int st = (int) std::ceil (minSt); st <= (int) std::floor (maxSt); ++st)
-            if (inScale (st, mp.scale)) line (st, st % 12 == 0);
+        ixi::forEachScaleNote (mp.scale, minSt, maxSt, [&] (double st, bool isRoot) { line (st, isRoot); });
     }
     else if (mp.grid == PitchGrid::Harmonic)
     {
