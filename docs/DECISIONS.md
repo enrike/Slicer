@@ -51,6 +51,19 @@ behave the same. Add a line whenever something new is decided.
   radius 6, white 12 px bold text; 2.4 s then a 180 ms fade; a new one replaces the old one), no
   status line. Short English sentences ending with a period, names in quotes, "·" as separator:
   `Session "drums" loaded. Missing: kick.wav.` Same component as Lauki (guide templates/ui/Toast.h).
+- **Errors are red and stay 5 s** (owner, 2026-12-25, first asked for here; ixi-juce-guide §3): what could not be done or found: "Missing: ...",
+  "Could not ...", too long or no memory, no audio input to sample, "Recording failed", "Nothing was recorded.", files that are not
+  Slicer sessions. Grey: "Nothing recorded: the signal never reached the Start at level", sampling only the output for lack of an input
+  ("Input + Slicer output"), "Load a sample first." A message posted just after an error waits until the error has been there 2.4 s
+  (`takeNews` keeps the error apart, or the next message could replace it before it is shown).
+- **The look, the cards that fold and Region are the guide's files** (2026-12-25), without changes; `UiKit.h` keeps only the short name `ui`. A closed
+  card's title is the shared `FoldHead`: its triangle and text are 2 px to the right of the old ones, and it no longer darkens under the mouse.
+- **The background image keeps Slicer's own code** (`FieldImage`), not the guide's `BackImage.h`: with a score (3300 x 2550, 2 px lines) on a field 740 px
+  high, the lines of `BackImage::draw` come out uneven (ink per line 0.19 to 1.00) and Slicer's even (0.57 to 0.59), because it averages
+  the whole area of each pixel. Proposed to the guide on 2026-12-25; when its template does it, copy it and remove `FieldImage`'s.
+- **A click on an empty part of the panel** gives the keyboard to nobody (guide §10): the first menu took it, and with it the arrow keys.
+- **Sliders move pixel by pixel** (guide §3): no steps in Box speed (nor in its host parameter), Amount, Gain and Start at. The values shown are rounded.
+- **Pitch Range has round thumbs** (owner, 2026-12-25), 13 px like every other slider and the other apps; they were rectangles.
 - Randomising positions is called **Scramble** (section title); its buttons say only what they
   scramble ("White", "Layers (L)", "All (Layers + Control)"), no "Rnd" / "Random" prefix.
 - No bold text in the side panel, nor in the top bar's master box (Vol, its dB value, the L / R peaks; as Lauki).
@@ -133,6 +146,9 @@ behave the same. Add a line whenever something new is decided.
   Slicer's quoted-name style), "Recording failed: <why>"; a second file in the same second gets "(2)".
 
 ## Sessions
+- **The common session code** (owner, 2026-12-24; ixi-juce-guide §5 "One session code"): the guide's `SessionStore.h` and `SessionRow.h`,
+  unchanged. The state keeps the same format, so the lists of earlier versions open (SlicerTest, with a state written by v0.4.1). In Slicer
+  `new session` also removes the samples: its tooltip says so (`setNewSessionTooltip`).
 - JSON with `"app"`, settings, `samples` [{path, name}] and `activeSample`. Sessions of
   another app are refused. Suggested name `<app>-<sample>-<date>.json`.
 - Samples: absolute path, else looked for by name next to the session file; missing ones are
@@ -196,6 +212,12 @@ behave the same. Add a line whenever something new is decided.
 - Cents: the old snap, Grey node only. Sessions: `pitchGrid` / `scale` (ids); `snapGrid` still
   written (true = Cents) and read from web / older sessions.
 - The grid lines are drawn on the field with the guides (root / octaves stronger).
+- **Seven more scales** (guide §3, owner, 2026-12-25): Phrygian, Spanish, Harmonic minor, Pelog, Iwato, Bhairav, Diminished, after the old ones. The
+  code is the guide's `PitchGrid.h`, copied. Pelog has its real tuning (0, 120, 270, 670, 785 cents): its lines, the Grey node and the layers fall
+  between semitones. Sessions and states keep the scale by its id or number, so they open the same; **`Scale` automation recorded in a DAW
+  may change scale** (the host keeps it as 0..1): say it in the Release notes.
+- With Scale, a wide spread takes the layers past the Pitch Range, as always here; the guide keeps quantised pitches inside it. Not changed, because the
+  sessions already made would sound different.
 - **Pitch numbers** (shared rule from SpinDrum, owner, 2026-12-22; ixi-juce-guide §3): at least 3 numbered
   references are always in view, whatever the Pitch Range. The step is the widest of 12, 6, 3, 1 or 0.5 st that
   leaves 3 numbers where they fit (16 px from the edges), else 0.1 st: ±12 shows -6, 0st, +6; -2..+5 every
@@ -205,3 +227,13 @@ behave the same. Add a line whenever something new is decided.
   to the semitone ticks, in every grid mode; `+4.5` for a number between semitones (with its own 7 px tick);
   never closer than 12 px. Ranges with both ends of the same sign squeeze the range into one half: there the rule
   can fail (e.g. +35..+36 has no room for any number), as the ticks already did.
+
+## Presets (Dec 2026)
+The four of the guide (§5 "Presets"), in `presets/`. They bring no samples: they play the user's, so they are made to work with any sound and length.
+- *Calm*: three long loops of different lengths, so that they never line up, on the sample's pitch, a fourth and an octave below (minor pentatonic); the boxes
+  drift slowly. *Rhythm*: five equal slices of an eighth of the region on harmonics 1, 1, 2, 3, 4 of the lowest pitch, so the loops last 4, 4, 2, 4/3 and 1
+  times the same and keep in time. *Melody*: nearly the same slice on six notes of the major pentatonic; the boxes go up and down and the notes take turns.
+  *Extreme*: eight short grains over 3.5 octaves, backwards, no grid, the boxes at full speed with WARP.
+- A session without `samples` and without `image` leaves the image as it is. The presets have no `clip` either: the **region** belongs to the user's sample.
+- With the loudest sample that can be (a chord of saws at 0 dBFS), 40 s of each peak from -9.5 to -2.8 dBFS (in SlicerTest). They bring their master Vol, like
+  any session: -3 dB, Extreme -8 dB.

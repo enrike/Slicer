@@ -43,7 +43,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
   Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
   owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
-- `main` = PR #44. Release v0.4.2 (pitch numbers + Rec WAV without dialog + SAMPLING Gain + full screen + cards that fold + background image) only when the owner asks.
+- `main` = PR #45. Release v0.4.2 (pitch numbers + Rec WAV without dialog + SAMPLING Gain + full screen + cards that fold + background image) only when the owner asks.
 - **"Idle = no repaints" test** (owner, 2026-12-23; in Slicer only: not in the guide, not sent to the other apps
   unless the owner asks), merged in PR #40. SlicerTest section "Idle":
   the editor in a real window, a sample loaded, stopped, Box speed 0, processBlock running; settles 1.5 s, then
@@ -56,18 +56,19 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   failed. Not investigated in depth: probably the test itself (it looks at the old sample just after applySession,
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
-  PR #44, not released yet: see DECISIONS. Then changed in the guide: **linked, not copied**; done in branch `linked-image` (local, on
-  top of `sampling-sliders`; not pushed, not tried by the owner). v0.4.2 should wait for it.
-- **Next, asked for by messages from the guide, Lauki and Circles sessions (2026-12-24); confirm with the owner first**, in this order:
-  1. Done, branch `sampling-sliders` (local, not pushed): the Gain and Start at sliders in SAMPLING 1 px apart (guide §3 "Side panel
-     measures").
-  2. Copy "The common line comes first" from the guide's `templates/CLAUDE.md` to CLAUDE.md (only the guide's session edits the guide;
-     proposals go to it), and write here with which guide commit Slicer is up to date. Not reviewed yet beyond d110f38, except for these points.
-  3. Own session code -> the guide's `templates/session/SessionStore.h` + `SessionRow.h`, copied unchanged (guide §5 "One session code"),
-     in a commit of its own, with a test that opens a state written by v0.4.1. `setNewSessionTooltip`: new session also removes the
-     samples. The background image is linked now: use the store's `resolveFile` in place of ours in
-     PluginProcessor.cpp. States of the unreleased builds that copied the image need `readImages` / `restoreImageData` before `fromState`.
-  4. Then the presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets`; the owner listens before the merge.
+  PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
+- **Guide: 322b333**: read up to there. Slicer has all of it except `look/BackImage.h` (see DECISIONS "Look": it waits for the guide's answer).
+- **Errors in red** (owner, 2026-12-25; guide §3, `Toast.h`): done, branch `error-toasts` (on top of `session-store`; pushed, build 51803204592,
+  not tried by the owner yet): see DECISIONS "Look".
+- **Next; confirm each one with the owner before starting**, in this order:
+  1. Done, merged in PR #45: the Gain and Start at sliders in SAMPLING 1 px apart (guide §3 "Side panel measures").
+  2. Done, branch `guide-notes`: "The common line comes first" and "In line with the guide" in CLAUDE.md.
+  3. Done, branch `session-store` (on top of `guide-notes`; pushed, build 51785453978, not tried by the owner yet): the guide's common session code. Nothing was missing in the
+     template: with the image linked, only old sessions with a copy inside put it in the XML of the state.
+  4. The presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets` (on top of `error-toasts`; pushed inside `common-parts`): written and tested here;
+     **the owner listens before the merge**. The same branch has the round thumbs of Pitch Range (shape proposed to the guide).
+  5. Done, branch `common-parts` (on top of `session-presets`; pushed, not tried by the owner yet): sliders pixel by pixel, the seven more scales, the
+     guide's look, Region and `FoldHead`. For the Release notes: `Scale` automation recorded in a DAW may change scale.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released

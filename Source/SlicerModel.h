@@ -23,8 +23,8 @@
 // Pure, allocation-free model maths shared by the audio thread and the UI.
 // 1:1 port of the JavaScript helpers in slicer.html (sl, getRate, normYToSemitones, ...).
 
+#include "snippets/PitchGrid.h"
 #include <algorithm>
-#include <climits>
 #include <cmath>
 
 namespace slicer
@@ -38,25 +38,12 @@ inline double wrap01 (double v)                          { return std::fmod (std
 
 struct NodePos { float x = 0.5f, y = 0.5f; };
 
-/** What the Grey node (and every layer's pitch) sticks to. */
-enum class PitchGrid { Off = 0, Cents = 1, Scale = 2, Harmonic = 3 };
-
-/** Same scales (ids, names, steps) as SonicPen, without its "Free" entry (that is PitchGrid::Off). */
-struct ScaleDef { const char* id; const char* name; int steps[12]; int count; };
-inline constexpr ScaleDef kScales[] = {
-    { "chromatic", "Chromatic",        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, 12 },
-    { "major",     "Major",            { 0, 2, 4, 5, 7, 9, 11 }, 7 },
-    { "minor",     "Minor",            { 0, 2, 3, 5, 7, 8, 10 }, 7 },
-    { "dorian",    "Dorian",           { 0, 2, 3, 5, 7, 9, 10 }, 7 },
-    { "lydian",    "Lydian",           { 0, 2, 4, 6, 7, 9, 11 }, 7 },
-    { "penta",     "Pentatonic",       { 0, 2, 4, 7, 9 }, 5 },
-    { "minpenta",  "Minor pentatonic", { 0, 3, 5, 7, 10 }, 5 },
-    { "hirajoshi", "Hirajoshi",        { 0, 2, 3, 7, 8 }, 5 },
-    { "whole",     "Whole tone",       { 0, 2, 4, 6, 8, 10 }, 6 },
-};
-constexpr int kNumScales   = (int) (sizeof (kScales) / sizeof (kScales[0]));
-constexpr int kDefaultScale = 6;    // Minor pentatonic, as in SonicPen
-constexpr int kMaxHarmonic  = 64;   // 6 octaves above the lowest pitch: the widest range (-36..+36)
+// Off / Cents / Scale / Harmonic, the scales and their maths: the same in every ixi app (snippets/PitchGrid.h)
+using ixi::PitchGrid;
+using ixi::kScales;
+using ixi::kNumScales;
+using ixi::kDefaultScale;
+using ixi::kMaxHarmonic;
 
 /** Snapshot of everything the slice/pitch maths depends on. */
 struct ModelParams
@@ -125,48 +112,14 @@ inline double semitonesToNormY (const ModelParams& p, double st)
     return clampv (0.5 + 0.5 * (st / p.pitchB), 0.5, 1.0);
 }
 
-inline bool inScale (int st, int scale)
-{
-    const auto& sc = kScales[clampv (scale, 0, kNumScales - 1)];
-    const int pc = ((st % 12) + 12) % 12;              // the root is the sample's own pitch (0 st)
-    for (int k = 0; k < sc.count; ++k)
-        if (sc.steps[k] == pc) return true;
-    return false;
-}
+/** Nearest note of the scale (it may lie between semitones: Pelog). Unlike the other apps, not kept inside the Pitch Range:
+    with a wide spread the layers have always gone past it. */
+inline double snapToScale (double st, int scale) { return ixi::snapToScale (st, scale, st - 12.0, st + 12.0); }
 
-/** Nearest scale note (as SonicPen's snap): on a tie, the one closer to the real value. */
-inline int snapToScale (double st, int scale)
-{
-    const int r = (int) std::round (st);
-    for (int k = 0; k < 12; ++k)
-    {
-        int best = INT_MIN;
-        for (int c : { r + k, r - k })
-            if (inScale (c, scale) && (best == INT_MIN || std::abs (c - st) < std::abs (best - st))) best = c;
-        if (best != INT_MIN) return best;
-    }
-    return r;
-}
-
-/** Semitones of harmonic h (1, 2, 3...) of the lowest pitch of the range, as SonicPen's
-    "Harmonic series of the lowest note". */
-inline double harmonicSemitones (const ModelParams& p, int h) { return std::min (p.pitchB, p.pitchT) + 12.0 * std::log2 ((double) h); }
-
-/** Highest harmonic that fits in the pitch range (72 st -> 64). */
-inline int harmonicCount (const ModelParams& p)
-{
-    int h = 1;
-    while (h < kMaxHarmonic && harmonicSemitones (p, h + 1) <= std::max (p.pitchB, p.pitchT) + 1e-6) ++h;
-    return h;
-}
-
-inline double snapToHarmonic (const ModelParams& p, double st)
-{
-    double best = harmonicSemitones (p, 1);
-    for (int h = 2, n = harmonicCount (p); h <= n; ++h)
-        if (std::abs (harmonicSemitones (p, h) - st) < std::abs (best - st)) best = harmonicSemitones (p, h);
-    return best;
-}
+// The harmonic series of the lowest pitch of the range
+inline double harmonicSemitones (const ModelParams& p, int h) { return ixi::harmonicSemitones (std::min (p.pitchB, p.pitchT), h); }
+inline int harmonicCount (const ModelParams& p)               { return ixi::harmonicCount (std::min (p.pitchB, p.pitchT), std::max (p.pitchB, p.pitchT)); }
+inline double snapToHarmonic (const ModelParams& p, double st) { return ixi::snapToHarmonic (st, std::min (p.pitchB, p.pitchT), std::max (p.pitchB, p.pitchT)); }
 
 /** Scale / Harmonic grids quantise every pitch that sounds; Off and Cents leave it as it is. */
 inline double quantisePitch (const ModelParams& p, double st)

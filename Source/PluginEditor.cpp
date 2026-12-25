@@ -34,7 +34,7 @@ constexpr int kTopBarH = 44;
 
 juce::String formatDb (float db)
 {
-    if (db <= -60.0f) return u8 ("-" SLICER_INF " dB");
+    if (db <= -60.0f) return u8 ("-" IXI_INF " dB");
     return (db > 0 ? "+" : "") + juce::String (db, 1) + " dB";
 }
 
@@ -42,7 +42,7 @@ juce::String formatDb (float db)
 const std::vector<std::pair<juce::String, juce::String>>& hintItems()
 {
     static const std::vector<std::pair<juce::String, juce::String>> items {
-        { "Space", " Play/Stop" }, { u8 ("1" SLICER_ENDASH "8"), " Mute" }, { "L", " Shuffle boxes" },
+        { "Space", " Play/Stop" }, { u8 ("1" IXI_ENDASH "8"), " Mute" }, { "L", " Shuffle boxes" },
         { "N", " Shuffle nodes" }, { "A", " Auto" }, { "G", " Guides" }, { "C", " Panel" }, { "V", " Full screen" }
     };
     return items;
@@ -52,7 +52,7 @@ float hintsWidth()
 {
     float w = 0;
     for (auto& [k, d] : hintItems())
-        w += textWidth (mono (10.0f), k) + 10 + textWidth (sans (11.0f), d) + textWidth (sans (11.0f), u8 (" " SLICER_MIDDOT " "));
+        w += textWidth (mono (10.0f), k) + 10 + textWidth (sans (11.0f), d) + textWidth (sans (11.0f), u8 (" " IXI_MIDDOT " "));
     return w;
 }
 
@@ -101,6 +101,7 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     addChildComponent (toast);
     toast.relayout = [this] { toast.placeIn (field.getBounds()); };
     lastStatusSerial = proc.statusSerial.load();   // no toast for what happened before the editor opened
+    proc.takeNews();
     juce::LookAndFeel::setDefaultLookAndFeel (&lnf);
 
     logoLink = std::make_unique<LogoLink> (juce::ImageCache::getFromMemory (BinaryData::ixi_logo_png, BinaryData::ixi_logo_pngSize));
@@ -141,7 +142,7 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     addChildComponent (help);
     help.onClose = [this] { closeHelp(); };
 
-    rebuildSessionList (proc.selectedSession);
+    rebuildSessionList();
     lastSessionsVersion = proc.sessionsVersion.load();
     lastDirectory = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
 
@@ -199,7 +200,7 @@ void SlicerAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (slate700); g.setFont (mono (10.0f));
             g.drawText (k, kr, juce::Justification::centred);
             x += kw;
-            const auto desc = d + (i + 1 < items.size() ? u8 (" " SLICER_MIDDOT " ") : juce::String());
+            const auto desc = d + (i + 1 < items.size() ? u8 (" " IXI_MIDDOT " ") : juce::String());
             g.setColour (muted); g.setFont (sans (11.0f));
             const float dw = textWidth (sans (11.0f), desc);
             g.drawText (desc, juce::Rectangle<float> (x, cy - 8, dw + 2, 16), juce::Justification::centredLeft);
@@ -327,7 +328,7 @@ void SlicerAudioProcessorEditor::timerCallback()
     if (const int sv = proc.sessionsVersion.load(); sv != lastSessionsVersion)
     {
         lastSessionsVersion = sv;                     // the list was restored from a saved state
-        rebuildSessionList (proc.selectedSession);
+        rebuildSessionList();
     }
     if (lv != lastLayoutVersion)
     {
@@ -375,7 +376,9 @@ void SlicerAudioProcessorEditor::timerCallback()
         if (serial != lastStatusSerial)
         {
             lastStatusSerial = serial;
-            toast.show (proc.getStatus());
+            const auto news = proc.takeNews();
+            if (news.error.isNotEmpty()) toast.show (news.error, true);
+            if (news.text.isNotEmpty())  toast.show (news.text);          // waits if there is an error
             toast.toFront (false);
         }
     }
@@ -520,7 +523,7 @@ void SlicerAudioProcessorEditor::setFull (bool v)
     resized();
     if (proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone) setWindowFullScreen (v);
     grabKeyboardFocus();
-    if (v) status (u8 ("Full screen " SLICER_MIDDOT " Esc or V: back"));
+    if (v) status (u8 ("Full screen " IXI_MIDDOT " Esc or V: back"));
 }
 
 void SlicerAudioProcessorEditor::setWindowFullScreen (bool v)
@@ -627,39 +630,34 @@ void SlicerAudioProcessorEditor::toggleRecording()
         if (proc.startRecording (&err))
             status ("Recording to " + proc.getRecordingFile().getFileName());
         else
-            status ("Recording failed: " + err);
+            status ("Recording failed: " + err, true);
         return;
     }
 
     if (proc.stopRecording() > 0)
         status ("Recording saved to " + proc.getRecordingFile().getFullPathName());
     else
-        status ("Nothing was recorded.");   // e.g. the audio engine was suspended; the empty file is deleted
+        status ("Nothing was recorded.", true);   // e.g. the audio engine was suspended; the empty file is deleted
 }
 
 //==============================================================================
 // Sessions
-void SlicerAudioProcessorEditor::rebuildSessionList (const juce::String& selectKey)
+void SlicerAudioProcessorEditor::rebuildSessionList()
 {
-    juce::StringArray names;
-    int sel = -1, i = 0;
-    for (auto& [key, entry] : proc.sessions)
-    {
-        names.add (key.upToLastOccurrenceOf (".json", false, true));
-        if (key == selectKey) sel = i;
-        ++i;
-    }
-    sidePanel.setSessions (names, sel);
+    sidePanel.setSessions (proc.store.displayNames(), proc.store.selectedIndex());
 }
 
-/** Applies a stored session and reports it (and any samples that could not be found). */
-static juce::String applyStoredSession (SlicerAudioProcessor& proc, const juce::String& key)
+/** Applies a session of the list; returns the message (with the samples and the image that could not be found). */
+static juce::String applyStoredSession (SlicerAudioProcessor& proc, int index)
 {
-    auto it = proc.sessions.find (key);
-    if (it == proc.sessions.end() || ! proc.applySession (it->second.data, it->second.file))
-        return "Could not apply session \"" + key.upToLastOccurrenceOf (".json", false, true) + "\".";
-    proc.selectedSession = key;
-    auto msg = "Session \"" + key.upToLastOccurrenceOf (".json", false, true) + "\" loaded.";
+    proc.lastMissingSamples.clear();
+    const auto key = proc.store.keyAt (index);
+    auto msg = proc.store.select (index);
+    if (proc.store.sessions[key].preset && ! proc.store.messageIsError)          // it brings no samples: the user's stay
+    {
+        msg = "Preset \"" + key.upToLastOccurrenceOf (".json", false, true) + "\" loaded.";
+        if (proc.getLibrary().isEmpty() && ! proc.isLoadingSamples()) msg << " Load a sample to hear it.";
+    }
     if (! proc.lastMissingSamples.isEmpty())
         msg << " Missing: " << proc.lastMissingSamples.joinIntoString (", ") << ".";
     return msg;
@@ -667,8 +665,7 @@ static juce::String applyStoredSession (SlicerAudioProcessor& proc, const juce::
 
 void SlicerAudioProcessorEditor::selectSession (int index)
 {
-    if (index < 0 || index >= (int) proc.sessions.size()) return;
-    status (applyStoredSession (proc, std::next (proc.sessions.begin(), index)->first));
+    if (const auto msg = applyStoredSession (proc, index); msg.isNotEmpty()) status (msg, proc.store.messageIsError || ! proc.lastMissingSamples.isEmpty());
 }
 
 void SlicerAudioProcessorEditor::newSession()
@@ -676,25 +673,19 @@ void SlicerAudioProcessorEditor::newSession()
     proc.clearLibrary();
     proc.resetToDefaults();
     {
-        const juce::ScopedLock sl (proc.sessionsLock);
-        proc.selectedSession = {};
+        const juce::ScopedLock sl (proc.store.lock);
+        proc.store.selected = {};
     }
-    rebuildSessionList ({});
+    rebuildSessionList();
     status ("New session: no samples, default settings.");
 }
 
 void SlicerAudioProcessorEditor::removeSession (int index)
 {
-    juce::String key;
-    {
-        const juce::ScopedLock sl (proc.sessionsLock);
-        if (index < 0 || index >= (int) proc.sessions.size()) return;
-        key = std::next (proc.sessions.begin(), index)->first;
-        proc.sessions.erase (key);
-        if (proc.selectedSession == key) proc.selectedSession = {};
-    }
-    rebuildSessionList (proc.selectedSession);
-    status ("Removed \"" + key.upToLastOccurrenceOf (".json", false, true) + "\" from the list (the file is kept).");
+    const auto msg = proc.store.remove (index);
+    if (msg.isEmpty()) return;
+    rebuildSessionList();
+    status (msg);
 }
 
 void SlicerAudioProcessorEditor::resetToDefault()
@@ -705,81 +696,25 @@ void SlicerAudioProcessorEditor::resetToDefault()
 
 void SlicerAudioProcessorEditor::saveSession()
 {
-    const auto now = juce::Time::getCurrentTime();
-    const auto stamp = now.formatted ("%Y-%m-%dT%H-%M-%S");
-    juce::String base = "session";
-    if (auto s = proc.getActiveSample())
+    const auto active = proc.getActiveSample();
+    proc.store.saveWithDialog (chooser, lastDirectory, active != nullptr ? active->name : juce::String(), [this] (const juce::String& msg)
     {
-        base = s->name.upToLastOccurrenceOf (".", false, false).toLowerCase();
-        juce::String clean;
-        bool lastUnderscore = false;
-        for (auto c : base)
-        {
-            const bool ok = juce::CharacterFunctions::isLetterOrDigit (c) && c < 128;
-            if (ok || c == '_' || c == '-') { clean += c; lastUnderscore = false; }
-            else if (! lastUnderscore)      { clean += '_'; lastUnderscore = true; }
-        }
-        base = clean.isNotEmpty() ? clean : "session";
-    }
-    const auto fileName = "slicer-" + base + "-" + stamp + ".json";   // the app name tells it apart from other apps' sessions
-
-    chooser = std::make_unique<juce::FileChooser> ("Save Slicer session", lastDirectory.getChildFile (fileName), "*.json");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [this] (const juce::FileChooser& fc)
-                          {
-                              auto f = fc.getResult();
-                              if (f == juce::File()) return;
-                              f = f.withFileExtension ("json");
-                              const auto data = proc.snapshotSession();
-                              if (! f.replaceWithText (juce::JSON::toString (data)))
-                              {
-                                  status ("Could not write \"" + f.getFileName() + "\".");
-                                  return;
-                              }
-                              lastDirectory = f.getParentDirectory();
-                              {
-                                  const juce::ScopedLock sl (proc.sessionsLock);
-                                  proc.sessions[f.getFileName()] = { f, data };
-                                  proc.selectedSession = f.getFileName();
-                              }
-                              rebuildSessionList (f.getFileName());
-                              status ("Saved \"" + f.getFileName() + "\".");
-                          });
+        rebuildSessionList();
+        status (msg, proc.store.messageIsError);
+    });
 }
 
 void SlicerAudioProcessorEditor::importSession()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Import Slicer session(s)", lastDirectory, "*.json");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::canSelectMultipleItems,
-                          [this] (const juce::FileChooser& fc)
-                          {
-                              const auto picked = fc.getResults();
-                              if (picked.isEmpty()) return;
-                              lastDirectory = picked.getFirst().getParentDirectory();
-
-                              juce::String firstKey;
-                              juce::StringArray skipped;
-                              for (const auto& f : picked)
-                              {
-                                  const auto parsed = juce::JSON::parse (f.loadFileAsString());
-                                  if (! SlicerAudioProcessor::isSessionObject (parsed)) { skipped.add (f.getFileName()); continue; }
-                                  const juce::ScopedLock sl (proc.sessionsLock);
-                                  proc.sessions[f.getFileName()] = { f, parsed };
-                                  if (firstKey.isEmpty()) firstKey = f.getFileName();
-                              }
-                              const auto skippedMsg = skipped.isEmpty() ? juce::String()
-                                                                        : " Not Slicer sessions: " + skipped.joinIntoString (", ") + ".";
-                              if (firstKey.isEmpty()) { status ("Nothing imported." + skippedMsg); return; }
-
-                              // The first imported session becomes the current one.
-                              const int count = picked.size() - skipped.size();
-                              const auto msg = applyStoredSession (proc, firstKey);
-                              rebuildSessionList (firstKey);
-                              status ("Imported " + juce::String (count) + " session" + (count > 1 ? "s." : ".") + skippedMsg
-                                      + (proc.lastMissingSamples.isEmpty() ? juce::String() : " " + msg));
-                          });
+    proc.store.importWithDialog (chooser, lastDirectory, [this] (int index, const juce::String& msg)
+    {
+        const bool skipped = proc.store.messageIsError;             // some file was not a Slicer session
+        if (index < 0) { status (msg, skipped); return; }
+        const auto applied = applyStoredSession (proc, index);      // the first imported session becomes the current one
+        rebuildSessionList();
+        const bool missing = ! proc.lastMissingSamples.isEmpty();
+        status (missing ? msg + " " + applied : msg, missing || skipped);
+    });
 }
 
 void SlicerAudioProcessorEditor::chooseBackground (juce::Component& anchor)

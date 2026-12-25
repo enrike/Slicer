@@ -22,7 +22,7 @@
 
 #include "PluginProcessor.h"
 #include "UiKit.h"
-#include "Toast.h"
+#include "ui/Toast.h"
 #include "Widgets.h"
 #include "FieldComponent.h"
 #include "InspectorPanel.h"
@@ -49,7 +49,7 @@ public:
 
 private:
     void timerCallback() override;
-    void status (const juce::String& s)    { proc.postStatus (s); }
+    void status (const juce::String& s, bool isError = false)    { proc.postStatus (s, isError); }
     void setDropOverlay (bool);
 
     void togglePlay();
@@ -69,18 +69,18 @@ private:
     void resetToDefault();
     void newSession();
     void removeSession (int index);
-    void rebuildSessionList (const juce::String& selectKey);
+    void rebuildSessionList();
     void chooseBackground (juce::Component& anchor);
     void chooseImage();
     void onEngineBadgeClicked();
 
     SlicerAudioProcessor& proc;
-    ui::SlicerLookAndFeel lnf;
+    ui::IxiLookAndFeel lnf;
     juce::TooltipWindow tooltips { this, 600 };
 
     // top bar
     std::unique_ptr<ui::LogoLink> logoLink;   // the ixi logo is the link to the site (ixi-juce-guide §3)
-    ui::Toast toast;   // messages (bottom right of the field), as in Lauki
+    ixi::Toast toast;   // messages (bottom right of the field), as in Lauki
     ui::StyledButton playBtn { "Play", ui::StyledButton::play() };
     ui::Badge engineBadge;
     VuMeter vu;

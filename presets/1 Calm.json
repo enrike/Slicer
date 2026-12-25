@@ -1,0 +1,81 @@
+{
+ "app": "Slicer",
+ "version": 2,
+ "layerCount": 3,
+ "boxes": [
+  {
+   "x": 0.3,
+   "y": 0.15,
+   "m": false,
+   "vx": 0.5,
+   "vy": 0.3
+  },
+  {
+   "x": 0.72,
+   "y": 0.25,
+   "m": false,
+   "vx": -0.4,
+   "vy": 0.35
+  },
+  {
+   "x": 0.5,
+   "y": 0.35,
+   "m": false,
+   "vx": 0.3,
+   "vy": -0.4
+  }
+ ],
+ "nodes": [
+  {
+   "x": 0.02,
+   "y": 0.76,
+   "vx": 0.5,
+   "vy": 0.4
+  },
+  {
+   "x": 0.6162,
+   "y": 0.36,
+   "vx": -0.4,
+   "vy": 0.6
+  },
+  {
+   "x": 0.9917,
+   "y": 0.9833,
+   "vx": 0.6,
+   "vy": -0.5
+  }
+ ],
+ "lockNodeAxes": [
+  {
+   "x": false,
+   "y": false
+  },
+  {
+   "x": false,
+   "y": false
+  },
+  {
+   "x": false,
+   "y": false
+  }
+ ],
+ "pitch": {
+  "b": -12,
+  "c": 0,
+  "t": 12,
+  "micro": true
+ },
+ "reverse": false,
+ "invertPan": false,
+ "bounce": true,
+ "auto": {
+  "box": 0.35
+ },
+ "master": 0.7079,
+ "masterDb": -3,
+ "bgColor": "#e5e7eb",
+ "snapGrid": false,
+ "pitchGrid": "scale",
+ "scale": "minpenta",
+ "guides": true
+}

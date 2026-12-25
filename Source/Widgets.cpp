@@ -143,7 +143,7 @@ void VuMeter::paint (juce::Graphics& g)
 // PeakReadout
 void PeakReadout::setValue (float maxDb)
 {
-    const auto t = maxDb <= VuMeter::kFloor ? u8 ("-" SLICER_INF) : juce::String (maxDb, 1);
+    const auto t = maxDb <= VuMeter::kFloor ? u8 ("-" IXI_INF) : juce::String (maxDb, 1);
     const bool r = maxDb > 0.0f;
     if (t != text || r != red) { text = t; red = r; repaint(); }
 }
@@ -195,11 +195,11 @@ void PitchRangeComponent::paint (juce::Graphics& g)
     for (int k : order)
     {
         const float x = valueToX (k == 0 ? b : t);
-        auto r = juce::Rectangle<float> (x - kThumbW * 0.5f, top + 0.5f, kThumbW, 17.0f);
-        g.setColour (dragging == k ? slate700 : fg);
-        g.fillRoundedRectangle (r, 3.0f);
+        const auto r = juce::Rectangle<float> (kThumbW, kThumbW).withCentre ({ x, top + 9.0f });   // as the other sliders
+        g.setColour (isMouseOverOrDragging() ? slate700 : fg);
+        g.fillEllipse (r);
         g.setColour (juce::Colours::white);
-        g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        g.drawEllipse (r.reduced (0.5f), 1.0f);
     }
 }
 
@@ -241,6 +241,6 @@ void PitchRangeComponent::mouseDoubleClick (const juce::MouseEvent&)
     proc.setParam ("pitchMin", -12.0f);
     proc.setParam ("pitchMax", 12.0f);
     proc.applySnapToMovablePoints();
-    if (onStatus) onStatus (u8 ("Pitch range reset: -12 " SLICER_ARROW " +12 st."));
+    if (onStatus) onStatus (u8 ("Pitch range reset: -12 " IXI_ARROW " +12 st."));
     repaint();
 }

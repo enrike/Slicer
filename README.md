@@ -109,6 +109,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 | `Source/FieldImage.*` | Background image: reading the file, scaling |
 | `Source/SampleRecorder.*` | Sampling recorder (input / output into `Music/Slicer/recordings/rec-NNN.wav`), same as Lauki's |
 | `Source/FieldComponent.*` | The 2D control field (canvas): layers, nodes, links, guides, marquee, HUD |
+| `Source/session/`, `Source/look/`, `Source/ui/` | Session list and shared look, common to the ixi apps |
 | `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Sessions / Settings (the last three fold) |
 | `Source/Widgets.*` | VU meter, pitch range |
 | `Source/RegionEditor.h` | Region (Start / End) editor, the shared ixi template |
@@ -131,6 +132,8 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 * Choosing the session that is already selected in the list reloads it (handy to go back to it after changing
   things). Suggested file names start with `slicer-`, and sessions whose `"app"` is another app (e.g. Lauki) are
   refused, so the two apps' sessions do not get mixed up.
+* Four presets come in the list (1 Calm, 2 Rhythm, 3 Melody, 4 Extreme; files in `presets/`). They play the sample you have
+  loaded and leave your samples, region and background image as they are.
 * "Import" adds the .json sessions you select (one or several) to the list.
 * The "x" next to the session list removes the selected session from the list (the file is not deleted), and
   "new session" starts from scratch: it removes the loaded samples and goes back to the default settings.

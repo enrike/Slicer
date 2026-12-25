@@ -69,7 +69,8 @@ target_sources(Slicer PRIVATE
     Source/SampleRecorder.cpp
     Source/X11FullScreen.cpp)
 
-juce_add_binary_data(SlicerAssets SOURCES Resources/ixi_logo.png)
+juce_add_binary_data(SlicerAssets SOURCES Resources/ixi_logo.png
+    "presets/1 Calm.json" "presets/2 Rhythm.json" "presets/3 Melody.json" "presets/4 Extreme.json")
 
 target_compile_definitions(Slicer PUBLIC
     JUCE_WEB_BROWSER=0
@@ -107,7 +108,8 @@ if(SLICER_BUILD_TESTS)
     # Re-uses the plugin's compiled JUCE modules and settings (shared code library).
     add_executable(SlicerTest Tests/OfflineRenderTest.cpp)
     target_include_directories(SlicerTest PRIVATE Source $<TARGET_PROPERTY:Slicer,INCLUDE_DIRECTORIES>)
-    target_compile_definitions(SlicerTest PRIVATE $<TARGET_PROPERTY:Slicer,COMPILE_DEFINITIONS>)
+    target_compile_definitions(SlicerTest PRIVATE $<TARGET_PROPERTY:Slicer,COMPILE_DEFINITIONS>
+        SLICER_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests")
     target_link_libraries(SlicerTest PRIVATE Slicer juce::juce_recommended_config_flags)
 
     # Host test: loads the built LV2 / VST3 binaries like a DAW (its own JUCE copy, with hosting).

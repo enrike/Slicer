@@ -34,6 +34,15 @@ field). Standalone + VST3 + LV2 (+ AU on macOS). License: GPL-3.0-or-later.
 - When a CI build the user should test finishes, give the download links: one per platform built
   (`https://github.com/enrike/Slicer/actions/runs/<run>/artifacts/<id>`, from
   `gh api repos/enrike/Slicer/actions/runs/<run>/artifacts`) and the run page.
+- **The common line comes first** (guide, "The common line comes first" and §1 "Stay in sync"). All the ixi apps follow one line,
+  as far as each one allows. Before any change, check how the guide and the other apps do it, and do it the same way (names, texts,
+  sizes, behaviour, session format, code). Never change a file copied from `templates/` only here: ask for the change in the template. If another
+  app could want what you did, propose it for the guide. **Only the guide session edits ixi-juce-guide** (its id is in the guide, §1):
+  send it your proposal with `send_message` and tell the owner; no branches, commits or merges there from here. Differ only with the owner's yes, and write the reason in `docs/DECISIONS.md`.
+- **In line with the guide** (guide §1, `SYNC.md`): before starting anything and before asking for a merge, update the guide's clone and run its
+  `templates/scripts/check-guide.sh` here. What is in the guide's `main` already has the owner's yes: build it on a branch without asking again (still ask
+  before pushing and merging). A new session first sends its id to the guide session. Keep "Guide: <commit>" in `docs/STATUS.md`.
+  **In Slicer the owner is still asked before each step** (owner, 2026-12-24), also for what is already in the guide's `main`.
 
 ## Handoff
 
@@ -103,7 +112,11 @@ lack of capacity: "Re-run failed jobs" fixes it.
   (`startSampler` / `stopSampler`, `captureInput` before the output is written, `process` after the master gain).
 - `Source/FieldComponent.*` — the 2D field (cached background/foreground images,
   signature-based redraw, playhead strips, animation fps throttle).
-- `Source/InspectorPanel.*`, `Source/Widgets.*`, `Source/UiKit.h` (shared look: icons, `LogoLink`), `Source/RegionEditor.h` (the guide's Region template), `Source/HelpOverlay.*`.
+- `Source/InspectorPanel.*`, `Source/Widgets.*`, `Source/UiKit.h` (only the short name `ui` for the shared look, `look/IxiUiKit.h`), `Source/HelpOverlay.*`.
+- `Source/session/`, `Source/look/`, `Source/ui/`, `Source/snippets/` — copied from the guide's `templates/` (same folders) without changes: the session list and its
+  rows (`SessionStore`, the processor's `store`; `SessionRow`), the look, Region, toasts, the pitch grid and scales. Never edit them here.
+- `Tests/state-v0.4.1.xml` — a plugin state written by v0.4.1 (its folder is `@DIR@`): it must always open.
 - `Source/X11FullScreen.*` — Linux: asks the window manager for real full screen (used by `setFull` in PluginEditor).
-- `Source/Toast.h` — messages (`proc.postStatus`), same as the guide's templates/ui/Toast.h.
+- `presets/*.json` — the four sessions inside the app (guide §5 "Presets"); no samples, image or region. Never rename them.
+- `Source/ui/Toast.h` — messages, copied from the guide: `proc.postStatus (text)`, `proc.postStatus (text, true)` for an error (red).
 - `Resources/ixi_logo.png` — embedded with `juce_add_binary_data`.

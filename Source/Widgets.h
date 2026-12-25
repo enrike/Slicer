@@ -24,50 +24,6 @@
 #include "PluginProcessor.h"
 
 //==============================================================================
-/** A ComboBox that also reports picking the item that is already selected (a plain
-    ComboBox stays silent then). Used for the session list: choosing the current session
-    again reloads it, so you can go back to it after changing things. */
-class ReselectComboBox : public juce::ComboBox
-{
-public:
-    std::function<void()> onReselect;
-
-    void showPopup() override
-    {
-        if (! isEnabled()) return;
-
-        auto menu = *getRootMenu();
-        if (menu.getNumItems() == 0)
-            menu.addItem (1, getTextWhenNoChoicesAvailable(), false, false);
-        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
-            if (auto& item = it.getItem(); item.itemID != 0)
-                item.isTicked = (item.itemID == getSelectedId());
-
-        juce::Label* textLabel = nullptr;
-        for (auto* c : getChildren())
-            if ((textLabel = dynamic_cast<juce::Label*> (c)) != nullptr) break;
-
-        auto& lf = getLookAndFeel();
-        menu.setLookAndFeel (&lf);
-        auto options = textLabel != nullptr ? lf.getOptionsForComboBoxPopupMenu (*this, *textLabel)
-                                            : juce::PopupMenu::Options().withTargetComponent (this);
-        menu.showMenuAsync (options, [safe = juce::Component::SafePointer<ReselectComboBox> (this)] (int result)
-        {
-            if (safe != nullptr) safe->itemChosen (result);
-        });
-    }
-
-    /** What happens when the popup closes with item id `result` (0 = dismissed). */
-    void itemChosen (int result)
-    {
-        hidePopup();
-        if (result == 0 || getNumItems() == 0) return;
-        if (result == getSelectedId()) { if (onReselect) onReselect(); }
-        else                            setSelectedId (result, juce::sendNotificationSync);
-    }
-};
-
-//==============================================================================
 /** Stereo dBFS bar meter with peak hold (port of drawVuMeter / updateVuMeter). */
 class VuMeter : public juce::Component
 {
@@ -106,7 +62,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override  { if (onClick && contains (e.getPosition())) onClick(); }
 
 private:
-    juce::String ch, text { ui::u8 ("-" SLICER_INF) };
+    juce::String ch, text { ui::u8 ("-" IXI_INF) };
     bool red = false, hover = false;
 };
 
@@ -115,7 +71,7 @@ private:
 class PitchRangeComponent : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit PitchRangeComponent (SlicerAudioProcessor& p) : proc (p) {}
+    explicit PitchRangeComponent (SlicerAudioProcessor& p) : proc (p) { setRepaintsOnMouseActivity (true); }
     std::function<void (const juce::String&)> onStatus;
 
     void paint (juce::Graphics&) override;
@@ -125,7 +81,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
-    static constexpr float kThumbW = 12.0f;
+    static constexpr float kThumbW = 13.0f;
     float valueToX (float v) const;
     int xToValue (float x) const;
 

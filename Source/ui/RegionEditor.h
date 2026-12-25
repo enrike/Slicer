@@ -1,5 +1,5 @@
 /*
-    ixi audio - the Region (Start / End) of a sample, as every ixi app shows it (from Lauki).
+    ixi audio — the Region (Start / End) of a sample, as every ixi app shows it (from Lauki).
     SPDX-License-Identifier: GPL-3.0-or-later
 
     RegionEditor: the sample's waveform (120 violet -> pink -> orange bars on slate 100), the parts
@@ -18,9 +18,9 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "UiKit.h"
+#include "../look/IxiUiKit.h"
 
-namespace ui
+namespace ixi::ui
 {
 
 class RegionEditor : public juce::Component, public juce::SettableTooltipClient
@@ -235,4 +235,4 @@ private:
     StyledButton fullBtn { "Full", StyledButton::normal(), 10.0f };
 };
 
-} // namespace ui
+} // namespace ixi::ui
