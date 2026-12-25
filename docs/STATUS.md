@@ -57,18 +57,12 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: 322b333**: read up to there. Slicer has all of it except `look/BackImage.h` (see DECISIONS "Look": it waits for the guide's answer).
-- **Errors in red** (owner, 2026-12-25; guide §3, `Toast.h`): done, branch `error-toasts` (on top of `session-store`; pushed, build 51803204592,
-  not tried by the owner yet): see DECISIONS "Look".
-- **Next; confirm each one with the owner before starting**, in this order:
-  1. Done, merged in PR #45: the Gain and Start at sliders in SAMPLING 1 px apart (guide §3 "Side panel measures").
-  2. Done, branch `guide-notes`: "The common line comes first" and "In line with the guide" in CLAUDE.md.
-  3. Done, branch `session-store` (on top of `guide-notes`; pushed, build 51785453978, not tried by the owner yet): the guide's common session code. Nothing was missing in the
-     template: with the image linked, only old sessions with a copy inside put it in the XML of the state.
-  4. The presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets` (on top of `error-toasts`; pushed inside `common-parts`): written and tested here;
-     **the owner listens before the merge**. The same branch has the round thumbs of Pitch Range (shape proposed to the guide).
-  5. Done, branch `common-parts` (on top of `session-presets`; pushed, not tried by the owner yet): sliders pixel by pixel, the seven more scales, the
-     guide's look, Region and `FoldHead`. For the Release notes: `Scale` automation recorded in a DAW may change scale.
+- **Guide: bfe365a**: read up to there. Slicer has all of it except `look/BackImage.h` (see DECISIONS "Look": it waits for the guide's answer).
+- **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".
+- **Merged in PR #46** (2026-12-25; the owner tried the build: "todo ok"): the common session code, errors in red, the four presets, round thumbs in Pitch
+  Range, sliders pixel by pixel, the seven more scales, the guide's look, Region and `FoldHead`.
+- **Next; confirm with the owner before starting**: `look/BackImage.h`, when the guide answers the proposal of 2026-12-25 (see DECISIONS "Look").
+- **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released
