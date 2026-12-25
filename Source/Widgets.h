@@ -62,7 +62,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override  { if (onClick && contains (e.getPosition())) onClick(); }
 
 private:
-    juce::String ch, text { ui::u8 ("-" SLICER_INF) };
+    juce::String ch, text { ui::u8 ("-" IXI_INF) };
     bool red = false, hover = false;
 };
 

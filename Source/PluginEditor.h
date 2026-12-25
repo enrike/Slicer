@@ -75,7 +75,7 @@ private:
     void onEngineBadgeClicked();
 
     SlicerAudioProcessor& proc;
-    ui::SlicerLookAndFeel lnf;
+    ui::IxiLookAndFeel lnf;
     juce::TooltipWindow tooltips { this, 600 };
 
     // top bar

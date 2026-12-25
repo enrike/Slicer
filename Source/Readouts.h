@@ -48,9 +48,9 @@ inline std::array<Node, 3> nodes (const slicer::ModelParams& mp, bool reverse)
     const double rate = std::pow (2.0, baseSt / 12.0) * (reverse ? -1.0 : 1.0);
     const double spread = slicer::spreadStepSemitones (mp);
 
-    return { Node { "Start",  juce::String (juce::roundToInt (startPct)) + "% (" + ui::u8 (SLICER_DELTA " ") + formatSigned (startShift, 1, "%") + ")" },
-             Node { "Length", juce::String (juce::roundToInt (lenPct)) + "% (" + ui::u8 (SLICER_DELTA " ") + formatSigned (lenShift, 1, "%") + ")" },
-             Node { "Pitch",  formatSigned (baseSt, 1, " st") + " (" + juce::String (rate, 2) + ui::u8 ("x " SLICER_MIDDOT " " SLICER_DELTA " ")
+    return { Node { "Start",  juce::String (juce::roundToInt (startPct)) + "% (" + ui::u8 (IXI_DELTA " ") + formatSigned (startShift, 1, "%") + ")" },
+             Node { "Length", juce::String (juce::roundToInt (lenPct)) + "% (" + ui::u8 (IXI_DELTA " ") + formatSigned (lenShift, 1, "%") + ")" },
+             Node { "Pitch",  formatSigned (baseSt, 1, " st") + " (" + juce::String (rate, 2) + ui::u8 ("x " IXI_MIDDOT " " IXI_DELTA " ")
                                   + formatSigned (spread, 1, " st") + ")" } };
 }
 

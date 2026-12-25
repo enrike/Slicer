@@ -34,7 +34,7 @@ constexpr int kTopBarH = 44;
 
 juce::String formatDb (float db)
 {
-    if (db <= -60.0f) return u8 ("-" SLICER_INF " dB");
+    if (db <= -60.0f) return u8 ("-" IXI_INF " dB");
     return (db > 0 ? "+" : "") + juce::String (db, 1) + " dB";
 }
 
@@ -42,7 +42,7 @@ juce::String formatDb (float db)
 const std::vector<std::pair<juce::String, juce::String>>& hintItems()
 {
     static const std::vector<std::pair<juce::String, juce::String>> items {
-        { "Space", " Play/Stop" }, { u8 ("1" SLICER_ENDASH "8"), " Mute" }, { "L", " Shuffle boxes" },
+        { "Space", " Play/Stop" }, { u8 ("1" IXI_ENDASH "8"), " Mute" }, { "L", " Shuffle boxes" },
         { "N", " Shuffle nodes" }, { "A", " Auto" }, { "G", " Guides" }, { "C", " Panel" }, { "V", " Full screen" }
     };
     return items;
@@ -52,7 +52,7 @@ float hintsWidth()
 {
     float w = 0;
     for (auto& [k, d] : hintItems())
-        w += textWidth (mono (10.0f), k) + 10 + textWidth (sans (11.0f), d) + textWidth (sans (11.0f), u8 (" " SLICER_MIDDOT " "));
+        w += textWidth (mono (10.0f), k) + 10 + textWidth (sans (11.0f), d) + textWidth (sans (11.0f), u8 (" " IXI_MIDDOT " "));
     return w;
 }
 
@@ -200,7 +200,7 @@ void SlicerAudioProcessorEditor::paint (juce::Graphics& g)
             g.setColour (slate700); g.setFont (mono (10.0f));
             g.drawText (k, kr, juce::Justification::centred);
             x += kw;
-            const auto desc = d + (i + 1 < items.size() ? u8 (" " SLICER_MIDDOT " ") : juce::String());
+            const auto desc = d + (i + 1 < items.size() ? u8 (" " IXI_MIDDOT " ") : juce::String());
             g.setColour (muted); g.setFont (sans (11.0f));
             const float dw = textWidth (sans (11.0f), desc);
             g.drawText (desc, juce::Rectangle<float> (x, cy - 8, dw + 2, 16), juce::Justification::centredLeft);
@@ -523,7 +523,7 @@ void SlicerAudioProcessorEditor::setFull (bool v)
     resized();
     if (proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone) setWindowFullScreen (v);
     grabKeyboardFocus();
-    if (v) status (u8 ("Full screen " SLICER_MIDDOT " Esc or V: back"));
+    if (v) status (u8 ("Full screen " IXI_MIDDOT " Esc or V: back"));
 }
 
 void SlicerAudioProcessorEditor::setWindowFullScreen (bool v)

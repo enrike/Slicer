@@ -57,11 +57,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: ecf5a07**: read up to there. Slicer has all of it except (rows of its `SYNC.md`):
-  - 9, the four presets; 12, sliders pixel by pixel; 13, seven more scales: see "Next".
-  - `check-guide.sh` says that `RegionEditor.h` differs: only the licence header and comments, the `#include` and the namespace (Slicer has
-    its own `UiKit.h`), the code is the same. Pending: `Source/look/IxiUiKit.h` is in Slicer now (for SessionRow), so `UiKit.h` can be built on it and
-    it copied as it is.
+- **Guide: 322b333**: read up to there. Slicer has all of it except `look/BackImage.h` (see DECISIONS "Look": it waits for the guide's answer).
 - **Errors in red** (owner, 2026-12-25; guide §3, `Toast.h`): done, branch `error-toasts` (on top of `session-store`; pushed, build 51803204592,
   not tried by the owner yet): see DECISIONS "Look".
 - **Next; confirm each one with the owner before starting**, in this order:
@@ -71,11 +67,8 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
      template: with the image linked, only old sessions with a copy inside put it in the XML of the state.
   4. The presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets` (on top of `error-toasts`; local): written and tested here;
      **the owner listens before the merge**. The same branch has the round thumbs of Pitch Range (shape proposed to the guide).
-  5. Not placed in the order yet: sliders pixel by pixel (guide §3): Amount and Box Speed go in steps of 0.01, Start at of 1 dB; the host
-     parameter must not round more either.
-  6. Not placed yet, after the work in hand: the seven more scales with `templates/snippets/PitchGrid.h` (guide §3; the guide session says the
-     owner approved them on 2026-12-25). Done in SpinDrum, `main` 5bfdec3. Pelog falls between semitones: lines, drag and sound must agree.
-     Release notes: `Scale` automation recorded in a DAW may change scale.
+  5. Done, branch `common-parts` (on top of `session-presets`; local, not tried by the owner yet): sliders pixel by pixel, the seven more scales, the
+     guide's look, Region and `FoldHead`. For the Release notes: `Scale` automation recorded in a DAW may change scale.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released

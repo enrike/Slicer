@@ -20,32 +20,14 @@
 
 #include "InspectorPanel.h"
 #include "Readouts.h"
-#include "RegionEditor.h"
+#include "ui/RegionEditor.h"
 #include "session/SessionRow.h"
 
 using namespace ui;
 
 namespace
 {
-juce::Font h2Font()  { return sans (10.0f); }
 juce::Font lblFont() { return sans (11.0f); }
-
-/** Uppercase small section heading with letter spacing (.h2). */
-class Heading : public juce::Component
-{
-public:
-    explicit Heading (juce::String t) : text (t.toUpperCase()) { setInterceptsMouseClicks (false, false); }
-    void paint (juce::Graphics& g) override
-    {
-        g.setColour (colour);
-        g.setFont (h2Font().withExtraKerningFactor (0.06f));
-        g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
-    }
-    int getIdealWidth() const { return (int) textWidth (h2Font().withExtraKerningFactor (0.06f), text) + 4; }
-    juce::Colour colour = muted;
-private:
-    juce::String text;
-};
 
 /** Background colour swatch (input[type=color]). */
 class ColourSwatch : public juce::Component, public juce::SettableTooltipClient
@@ -129,51 +111,6 @@ private:
     float xOf (float db) const { return 1.0f + (juce::jlimit (kMin, kMax, db) - kMin) / (kMax - kMin) * ((float) getWidth() - 2.0f); }
 };
 
-/** Title line of a card that folds (ixi-juce-guide §3): triangle + title; a click anywhere on it opens or closes the card.
-    It lies under the line's meter and badges and hears their clicks too. */
-class FoldHead : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    explicit FoldHead (const juce::String& t) : title (t)
-    {
-        setName (t.toUpperCase());
-        setMouseCursor (juce::MouseCursor::PointingHandCursor);
-        setTooltip ("Click to open or close this card");
-    }
-
-    void setOpen (bool o)      { if (o != open) { open = o; repaint(); } }
-    int getIdealWidth() const  { return kTextX + title.getIdealWidth(); }
-    std::function<void()> onClick;
-
-    void paint (juce::Graphics& g) override
-    {
-        const auto c = isMouseOver() ? slate800 : muted;
-        const float cy = (float) getHeight() * 0.5f;
-        juce::Path p;
-        p.addTriangle (2.0f, cy - 3.2f, 6.0f, cy, 2.0f, cy + 3.2f);
-        if (open) p.applyTransform (juce::AffineTransform::rotation (juce::MathConstants<float>::halfPi, 4.0f, cy));
-        g.setColour (c);
-        g.fillPath (p);
-        title.colour = c;
-        juce::Graphics::ScopedSaveState save (g);
-        g.setOrigin (kTextX, 0);
-        title.paint (g);
-    }
-
-    void resized() override { title.setBounds (0, 0, title.getIdealWidth(), getHeight()); }
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override  { repaint(); }
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        if (onClick && e.eventComponent->getLocalBounds().contains (e.getPosition())) onClick();
-    }
-
-private:
-    static constexpr int kTextX = 13;   // 8 px triangle + 5
-    Heading title;
-    bool open = true;
-};
-
 } // namespace
 
 //==============================================================================
@@ -205,8 +142,8 @@ public:
         libraryCount.setFont (mono (9.0f));
         libraryCount.setColour (slate400);
         sampleLbl.setText ("Sample");
-        sampleCombo.setTextWhenNoChoicesAvailable (u8 (SLICER_EMDASH " Choose or import audio " SLICER_EMDASH));
-        sampleCombo.setTextWhenNothingSelected (u8 (SLICER_EMDASH " Choose or import audio " SLICER_EMDASH));
+        sampleCombo.setTextWhenNoChoicesAvailable (u8 (IXI_EMDASH " Choose or import audio " IXI_EMDASH));
+        sampleCombo.setTextWhenNothingSelected (u8 (IXI_EMDASH " Choose or import audio " IXI_EMDASH));
         sampleCombo.onChange = [this]
         {
             const int idx = sampleCombo.getSelectedItemIndex();
@@ -244,7 +181,7 @@ public:
             proc.endGesture ("clipEnd");
             proc.relocateVoicesIntoLoop();    // playheads left outside the new region jump into it
         };
-        region.editor.onReset = [status] { status (u8 ("Region reset to the whole sample (0% " SLICER_ENDASH " 100%).")); };
+        region.editor.onReset = [status] { status (u8 ("Region reset to the whole sample (0% " IXI_ENDASH " 100%).")); };
 
         revLbl.setText ("Reverse");
         revSeg.onChange = [this, status] (bool on)
@@ -328,19 +265,23 @@ public:
         boxSpeedVal.setFont (mono (10.0f));
 
         // ---- cards that fold ----
+        const char* cardNames[] = { "SAMPLING", "SESSIONS", "SETTINGS" };
         for (int i = 0; i < Proc::kNumFoldCards; ++i)
-            foldHeads[i]->onClick = [this, i]
+        {
+            foldHeads[i]->setName (cardNames[i]);
+            foldHeads[i]->onToggle = [this, i]
             {
                 auto& open = proc.cardOpen[(size_t) i];
                 open = ! open;
                 refresh();
                 if (open && onCardOpened) onCardOpened (foldCards[i]);
             };
+        }
         hSampling.setTooltip ("Click to open or close this card. R samples in both cases");
-        recMeter.addMouseListener (&hSampling, false);
-        recBadge.addMouseListener (&hSampling, false);
-        sessionBadge.addMouseListener (&hSessions, false);
-        gridBadge.addMouseListener (&hSettings, false);
+        hSampling.alsoOn (recMeter);
+        hSampling.alsoOn (recBadge);
+        hSessions.alsoOn (sessionBadge);
+        hSettings.alsoOn (gridBadge);
         gridBadge.setTooltip ("Grid");
 
         // ---- sampling (same card as Lauki's) ----
@@ -528,12 +469,12 @@ public:
     {
         auto put = [this] (Badge& b, FoldHead& head, juce::String text, Badge::Tone tone, bool shown)
         {
-            const int room = head.getWidth() - head.getIdealWidth() - 8;
+            const int room = head.getWidth() - head.getTextEnd() - 8 - kCardPadX;
             b.set (text, tone, false);
             for (int n = text.length() - 1; n > 0 && b.getIdealWidth() > room; --n)
                 b.set (text.substring (0, n).trimEnd() + u8 ("\xe2\x80\xa6"), tone, false);
             const int bw = b.getIdealWidth();
-            b.setBounds (head.getRight() - bw, head.getY(), bw, 16);
+            b.setBounds (head.getRight() - kCardPadX - bw, head.getY() + kFoldLine - 8, bw, 16);
             b.setVisible (shown);
         };
         if (hSessions.getWidth() == 0) return;   // not laid out yet
@@ -674,7 +615,7 @@ public:
         // Compact panel (same reductions as Lauki v0.3.0), so everything fits at the default window size;
         // "compact" (short windows) tightens it a little more.
         const int pad = 6;
-        const int cardPadX = 8, cardPadY = compact ? 5 : 8;
+        const int cardPadX = kCardPadX, cardPadY = compact ? 5 : 8;
         const int mt = compact ? 3 : 5, sec = compact ? 5 : 11, gapCards = compact ? 5 : 6;
         const int rowH = compact ? 20 : 22, smallH = 20, comboH = compact ? 20 : 22, btnH = compact ? 20 : 22, bigBtnH = compact ? 22 : 24;
 
@@ -688,7 +629,7 @@ public:
         auto foldHead = [&] (int card)
         {
             foldHeads[card]->setOpen (open[(size_t) card]);
-            place (*foldHeads[card], { x0, y, w, 16 });
+            place (*foldHeads[card], { pad, y + 8 - kFoldLine, width - 2 * pad, FoldHead::kHeight });
             y += 16;
             return open[(size_t) card];
         };
@@ -801,7 +742,7 @@ public:
         beginCard();
         {
             const int slotW = (int) std::ceil (textWidth (mono (9.0f), u8 ("\xe2\x97\x8f REC 0:00.0"))) + 14;
-            const int titleW = hSampling.getIdealWidth() + 6;
+            const int titleW = hSampling.getTextEnd() - cardPadX + 6;
             place (recMeter, { x0 + titleW, y + 3, w - titleW - slotW - 8, 10 });
             const int bw = recBadge.getIdealWidth();
             place (recBadge, { x0 + w - bw, y, bw, 16 });
@@ -913,15 +854,10 @@ public:
     {
         for (auto& c : cards)
         {
-            g.setColour (juce::Colours::white);
-            g.fillRoundedRectangle (c.toFloat(), 4.0f);
-            g.setColour (line);
-            g.drawRoundedRectangle (c.toFloat().reduced (0.5f), 4.0f, 1.0f);
+            paintCard (g, c);
         }
-        const int x0 = cards.empty() ? 0 : cards.front().getX() + (cards.front().getWidth() > 0 ? 10 : 0);
-        const int x1 = cards.empty() ? getWidth() : cards.front().getRight() - 10;
-        g.setColour (lineSoft);
-        for (int y : seps) g.fillRect (x0, y, x1 - x0, 1);
+        if (! cards.empty())
+            for (int y : seps) paintSeparator (g, cards.front(), y);
         for (size_t i = 0; i < swatches.size() && i < 3; ++i)
         {
             g.setColour (readouts::nodeColours[i]);
@@ -946,6 +882,8 @@ private:
     bool recBlink = false;
     SampleData* lastRegionSample = reinterpret_cast<SampleData*> (1);   // not a real sample: set the peaks the first time
     int regionPeaksKey = 0;
+    static constexpr int kCardPadX = 8;
+    static constexpr int kFoldLine = FoldHead::kPad + FoldHead::kLine / 2;   // the middle of a title line, from the top of its FoldHead
     std::pair<int, int> lastPitchSig { 999, 999 };
     std::vector<juce::Rectangle<int>> cards, swatches;
     std::vector<int> seps;
@@ -954,7 +892,7 @@ private:
     bool laidOutImage = false;
     juce::String lastImage { "?" };
     TextItem imageLbl { lblFont() }, amountLbl { lblFont() }, fitLbl { lblFont() }, amountVal { mono (10.0f), slate700, juce::Justification::centredRight };
-    StyledButton imageBtn { "Load Image", StyledButton::normal(), 10.0f }, imageDelBtn { u8 (SLICER_TIMES), StyledButton::danger(), 12.0f };
+    StyledButton imageBtn { "Load Image", StyledButton::normal(), 10.0f }, imageDelBtn { u8 (IXI_TIMES), StyledButton::danger(), 12.0f };
     juce::Slider amount;
     SegmentedToggle fitSeg { "Stretch", "Crop", blue };
     juce::Rectangle<int> foldCards[Proc::kNumFoldCards];
@@ -1010,6 +948,10 @@ InspectorPanel::InspectorPanel (SlicerAudioProcessor& p, Actions a)
     viewport.setViewedComponent (content.get(), false);
     viewport.setScrollBarsShown (true, false);
     viewport.setScrollBarThickness (6);
+    // a click on an empty part must not give the keyboard to the first menu (ixi-juce-guide §10)
+    setMouseClickGrabsKeyboardFocus (false);
+    viewport.setMouseClickGrabsKeyboardFocus (false);
+    content->setMouseClickGrabsKeyboardFocus (false);
     addAndMakeVisible (viewport);
     content->onFold = [this] { resized(); };
     content->onCardOpened = [this] (juce::Rectangle<int> card)

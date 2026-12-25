@@ -265,7 +265,7 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     {
         const auto at = c.getLocalBounds().toFloat().getCentre();
         const auto now = juce::Time::getCurrentTime();
-        c.mouseUp (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, at, now, 1, false));
+        c.mouseUp (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, at, now, 1, false));
     };
     auto shot = [&] (const char* name)
     {
@@ -274,6 +274,17 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
         juce::FileOutputStream os (f);
         juce::PNGImageFormat().writeImageToStream (panel->createComponentSnapshot (panel->getLocalBounds(), true, 2.0f), os);
     };
+    {
+        // else JUCE gives the keyboard to the first menu, which takes the arrows (ixi-juce-guide §10)
+        int takers = 0;
+        for (auto* c = heads[0]; c != nullptr; c = c == panel ? nullptr : c->getParentComponent()) 
+        {
+            bool own = true, children = true;
+            c->getInterceptsMouseClicks (own, children);
+            if (own && c->getMouseClickGrabsKeyboardFocus()) ++takers;      // the Viewport's own holder hears no clicks
+        }
+        check (takers == 0, "a click on an empty part of the panel gives the keyboard to nobody");
+    }
     auto* save = button ("Save");
     auto* reset = button ("reset to default");
     check (heads[0]->getY() < heads[1]->getY() && heads[1]->getY() < heads[2]->getY(), "the panel ends with SAMPLING, SESSIONS, SETTINGS");
@@ -316,7 +327,7 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     panel->setSessions ({ "a very long session name that can not fit in the title line of the card" }, 0);
     auto* cut = find (*panel, [] (juce::Component& c) { auto* b = dynamic_cast<ui::Badge*> (&c); return b != nullptr && b->isVisible() && b->getText().startsWith ("a very long"); });
     check (cut != nullptr && static_cast<ui::Badge*> (cut)->getText().endsWith (juce::String::fromUTF8 ("\xe2\x80\xa6"))
-               && cut->getX() >= heads[1]->getX() + 70 && cut->getRight() == heads[1]->getRight(), "closed, SESSIONS shows the session's name, cut to fit");
+               && cut->getX() >= heads[1]->getX() + 70 && cut->getRight() == heads[1]->getRight() - 8, "closed, SESSIONS shows the session's name, cut to fit");
     click (*heads[P::kSettingsCard]);
     check (! reset->isVisible() && ! badge ("Off"), "closed, SETTINGS tells nothing with the grid Off");
     proc.setParam ("pitchGrid", 2.0f);

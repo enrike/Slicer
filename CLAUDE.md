@@ -112,9 +112,9 @@ lack of capacity: "Re-run failed jobs" fixes it.
   (`startSampler` / `stopSampler`, `captureInput` before the output is written, `process` after the master gain).
 - `Source/FieldComponent.*` — the 2D field (cached background/foreground images,
   signature-based redraw, playhead strips, animation fps throttle).
-- `Source/InspectorPanel.*`, `Source/Widgets.*`, `Source/UiKit.h` (shared look: icons, `LogoLink`), `Source/RegionEditor.h` (the guide's Region template), `Source/HelpOverlay.*`.
-- `Source/session/`, `Source/look/`, `Source/ui/` — copied from the guide's `templates/` (same folders) without changes: the session list and its
-  rows (`SessionStore`, the processor's `store`; `SessionRow`) and what they need. Never edit them here.
+- `Source/InspectorPanel.*`, `Source/Widgets.*`, `Source/UiKit.h` (only the short name `ui` for the shared look, `look/IxiUiKit.h`), `Source/HelpOverlay.*`.
+- `Source/session/`, `Source/look/`, `Source/ui/`, `Source/snippets/` — copied from the guide's `templates/` (same folders) without changes: the session list and its
+  rows (`SessionStore`, the processor's `store`; `SessionRow`), the look, Region, toasts, the pitch grid and scales. Never edit them here.
 - `Tests/state-v0.4.1.xml` — a plugin state written by v0.4.1 (its folder is `@DIR@`): it must always open.
 - `Source/X11FullScreen.*` — Linux: asks the window manager for real full screen (used by `setFull` in PluginEditor).
 - `presets/*.json` — the four sessions inside the app (guide §5 "Presets"); no samples, image or region. Never rename them.

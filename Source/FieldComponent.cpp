@@ -27,6 +27,7 @@ using slicer::kMaxLayers;
 namespace
 {
 const juce::Colour kInk { 0xff1b1d26 };
+const juce::Colour kPlayheadRed { 0xffe63929 };
 const juce::Colour kGuide { 27, 29, 38 };   // rgba(27,29,38,a)
 
 // Axis-aligned dashes as integer rectangles: no path rasterisation at all.
@@ -229,7 +230,7 @@ void FieldComponent::paint (juce::Graphics& g)
     {
         const auto& ph = playheads[(size_t) i];
         if (ph.x < 0) continue;
-        g.setColour (ui::playheadRed.withMultipliedAlpha (ph.alpha));
+        g.setColour (kPlayheadRed.withMultipliedAlpha (ph.alpha));
         g.fillRect (juce::Rectangle<float> (ph.x - 0.5f, (float) i * bh, 1.5f, bh));
     }
 }
@@ -304,7 +305,7 @@ void FieldComponent::paintBackground (juce::Graphics& g)
         else
         {
             const float headX = xStart + std::min ((float) (s.uLen * W) * 0.42f, 42.0f);
-            g.setColour (ui::playheadRed.withMultipliedAlpha (a));
+            g.setColour (kPlayheadRed.withMultipliedAlpha (a));
             g.fillRect (headX, y0, 1.2f, bh);
         }
 

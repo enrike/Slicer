@@ -143,7 +143,7 @@ void VuMeter::paint (juce::Graphics& g)
 // PeakReadout
 void PeakReadout::setValue (float maxDb)
 {
-    const auto t = maxDb <= VuMeter::kFloor ? u8 ("-" SLICER_INF) : juce::String (maxDb, 1);
+    const auto t = maxDb <= VuMeter::kFloor ? u8 ("-" IXI_INF) : juce::String (maxDb, 1);
     const bool r = maxDb > 0.0f;
     if (t != text || r != red) { text = t; red = r; repaint(); }
 }
@@ -241,6 +241,6 @@ void PitchRangeComponent::mouseDoubleClick (const juce::MouseEvent&)
     proc.setParam ("pitchMin", -12.0f);
     proc.setParam ("pitchMax", 12.0f);
     proc.applySnapToMovablePoints();
-    if (onStatus) onStatus (u8 ("Pitch range reset: -12 " SLICER_ARROW " +12 st."));
+    if (onStatus) onStatus (u8 ("Pitch range reset: -12 " IXI_ARROW " +12 st."));
     repaint();
 }
