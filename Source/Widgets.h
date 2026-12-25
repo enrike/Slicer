@@ -71,7 +71,7 @@ private:
 class PitchRangeComponent : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit PitchRangeComponent (SlicerAudioProcessor& p) : proc (p) {}
+    explicit PitchRangeComponent (SlicerAudioProcessor& p) : proc (p) { setRepaintsOnMouseActivity (true); }
     std::function<void (const juce::String&)> onStatus;
 
     void paint (juce::Graphics&) override;
@@ -81,7 +81,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
-    static constexpr float kThumbW = 12.0f;
+    static constexpr float kThumbW = 13.0f;
     float valueToX (float v) const;
     int xToValue (float x) const;
 

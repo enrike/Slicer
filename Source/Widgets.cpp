@@ -195,11 +195,11 @@ void PitchRangeComponent::paint (juce::Graphics& g)
     for (int k : order)
     {
         const float x = valueToX (k == 0 ? b : t);
-        auto r = juce::Rectangle<float> (x - kThumbW * 0.5f, top + 0.5f, kThumbW, 17.0f);
-        g.setColour (dragging == k ? slate700 : fg);
-        g.fillRoundedRectangle (r, 3.0f);
+        const auto r = juce::Rectangle<float> (kThumbW, kThumbW).withCentre ({ x, top + 9.0f });   // as the other sliders
+        g.setColour (isMouseOverOrDragging() ? slate700 : fg);
+        g.fillEllipse (r);
         g.setColour (juce::Colours::white);
-        g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        g.drawEllipse (r.reduced (0.5f), 1.0f);
     }
 }
 

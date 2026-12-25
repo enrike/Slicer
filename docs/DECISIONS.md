@@ -56,6 +56,7 @@ behave the same. Add a line whenever something new is decided.
   Slicer sessions. Grey: "Nothing recorded: the signal never reached the Start at level", sampling only the output for lack of an input
   ("Input + Slicer output"), "Load a sample first." A message posted just after an error waits until the error has been there 2.4 s
   (`takeNews` keeps the error apart, or the next message could replace it before it is shown).
+- **Pitch Range has round thumbs** (owner, 2026-12-25), 13 px like every other slider and the other apps; they were rectangles.
 - Randomising positions is called **Scramble** (section title); its buttons say only what they
   scramble ("White", "Layers (L)", "All (Layers + Control)"), no "Rnd" / "Random" prefix.
 - No bold text in the side panel, nor in the top bar's master box (Vol, its dB value, the L / R peaks; as Lauki).
