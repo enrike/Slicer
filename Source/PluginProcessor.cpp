@@ -19,6 +19,7 @@
 */
 
 #include "PluginProcessor.h"
+#include <BinaryData.h>
 #include "PluginEditor.h"
 
 using namespace slicer;
@@ -99,6 +100,10 @@ SlicerAudioProcessor::SlicerAudioProcessor()
     store.snapshot   = [this] { return snapshotSession(); };
     store.apply      = [this] (const juce::var& session, const juce::File& file) { return applySession (session, file); };
     store.looksValid = [] (const juce::var& v) { return isSessionObject (v); };
+    store.addPreset ("1 Calm.json",    BinaryData::_1_Calm_json,    BinaryData::_1_Calm_jsonSize);
+    store.addPreset ("2 Rhythm.json",  BinaryData::_2_Rhythm_json,  BinaryData::_2_Rhythm_jsonSize);
+    store.addPreset ("3 Melody.json",  BinaryData::_3_Melody_json,  BinaryData::_3_Melody_jsonSize);
+    store.addPreset ("4 Extreme.json", BinaryData::_4_Extreme_json, BinaryData::_4_Extreme_jsonSize);
     for (int n = 0; n < 3; ++n)
     {
         raw.nodeX[n] = apvts.getRawParameterValue (nodeXId (n));
@@ -1153,6 +1158,7 @@ void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::Fi
 {
     using slicer::FieldImage;
     const auto im = o["image"];
+    if (! im.isObject() && ! o.hasProperty ("samples")) return;      // a preset: the user's image stays (ixi-juce-guide §5)
     if (! im.isObject()) { setFieldImage (nullptr, 0.0f, false); return; }
     const float amount = isNumber (im["amount"]) ? (float) (double) im["amount"] : FieldImage::kDefaultAmount;
     const bool crop = im["fit"].toString() == "crop";

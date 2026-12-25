@@ -117,5 +117,6 @@ lack of capacity: "Re-run failed jobs" fixes it.
   rows (`SessionStore`, the processor's `store`; `SessionRow`) and what they need. Never edit them here.
 - `Tests/state-v0.4.1.xml` — a plugin state written by v0.4.1 (its folder is `@DIR@`): it must always open.
 - `Source/X11FullScreen.*` — Linux: asks the window manager for real full screen (used by `setFull` in PluginEditor).
+- `presets/*.json` — the four sessions inside the app (guide §5 "Presets"); no samples, image or region. Never rename them.
 - `Source/ui/Toast.h` — messages, copied from the guide: `proc.postStatus (text)`, `proc.postStatus (text, true)` for an error (red).
 - `Resources/ixi_logo.png` — embedded with `juce_add_binary_data`.

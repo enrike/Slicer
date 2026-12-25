@@ -651,7 +651,13 @@ void SlicerAudioProcessorEditor::rebuildSessionList()
 static juce::String applyStoredSession (SlicerAudioProcessor& proc, int index)
 {
     proc.lastMissingSamples.clear();
+    const auto key = proc.store.keyAt (index);
     auto msg = proc.store.select (index);
+    if (proc.store.sessions[key].preset && ! proc.store.messageIsError)          // it brings no samples: the user's stay
+    {
+        msg = "Preset \"" + key.upToLastOccurrenceOf (".json", false, true) + "\" loaded.";
+        if (proc.getLibrary().isEmpty() && ! proc.isLoadingSamples()) msg << " Load a sample to hear it.";
+    }
     if (! proc.lastMissingSamples.isEmpty())
         msg << " Missing: " << proc.lastMissingSamples.joinIntoString (", ") << ".";
     return msg;

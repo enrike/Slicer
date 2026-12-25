@@ -62,15 +62,15 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   - `check-guide.sh` says that `RegionEditor.h` differs: only the licence header and comments, the `#include` and the namespace (Slicer has
     its own `UiKit.h`), the code is the same. Pending: `Source/look/IxiUiKit.h` is in Slicer now (for SessionRow), so `UiKit.h` can be built on it and
     it copied as it is.
-- **Errors in red** (owner, 2026-12-25; guide §3, `Toast.h`): done, branch `error-toasts` (on top of `session-store`; pushed, not tried by the
-  owner yet): see DECISIONS "Look".
+- **Errors in red** (owner, 2026-12-25; guide §3, `Toast.h`): done, branch `error-toasts` (on top of `session-store`; pushed, build 51803204592,
+  not tried by the owner yet): see DECISIONS "Look".
 - **Next; confirm each one with the owner before starting**, in this order:
   1. Done, merged in PR #45: the Gain and Start at sliders in SAMPLING 1 px apart (guide §3 "Side panel measures").
   2. Done, branch `guide-notes`: "The common line comes first" and "In line with the guide" in CLAUDE.md.
   3. Done, branch `session-store` (on top of `guide-notes`; pushed, build 51785453978, not tried by the owner yet): the guide's common session code. Nothing was missing in the
      template: with the image linked, only old sessions with a copy inside put it in the XML of the state.
-  4. Then the presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets`; the owner listens before the merge.
-     They touch neither the samples nor the user's background image (today a session without `image` removes it).
+  4. The presets Calm, Rhythm, Melody, Extreme (guide §5 "Presets"), branch `session-presets` (on top of `error-toasts`; local): written and tested here;
+     **the owner listens before the merge**. The same branch has the round thumbs of Pitch Range (shape proposed to the guide).
   5. Not placed in the order yet: sliders pixel by pixel (guide §3): Amount and Box Speed go in steps of 0.01, Start at of 1 dB; the host
      parameter must not round more either.
   6. Not placed yet, after the work in hand: the seven more scales with `templates/snippets/PitchGrid.h` (guide §3; the guide session says the

@@ -214,3 +214,13 @@ behave the same. Add a line whenever something new is decided.
   to the semitone ticks, in every grid mode; `+4.5` for a number between semitones (with its own 7 px tick);
   never closer than 12 px. Ranges with both ends of the same sign squeeze the range into one half: there the rule
   can fail (e.g. +35..+36 has no room for any number), as the ticks already did.
+
+## Presets (Dec 2026)
+The four of the guide (§5 "Presets"), in `presets/`. They bring no samples: they play the user's, so they are made to work with any sound and length.
+- *Calm*: three long loops of different lengths, so that they never line up, on the sample's pitch, a fourth and an octave below (minor pentatonic); the boxes
+  drift slowly. *Rhythm*: five equal slices of an eighth of the region on harmonics 1, 1, 2, 3, 4 of the lowest pitch, so the loops last 4, 4, 2, 4/3 and 1
+  times the same and keep in time. *Melody*: nearly the same slice on six notes of the major pentatonic; the boxes go up and down and the notes take turns.
+  *Extreme*: eight short grains over 3.5 octaves, backwards, no grid, the boxes at full speed with WARP.
+- A session without `samples` and without `image` leaves the image as it is. The presets have no `clip` either: the **region** belongs to the user's sample.
+- With the loudest sample that can be (a chord of saws at 0 dBFS), 40 s of each peak from -9.5 to -2.8 dBFS (in SlicerTest). They bring their master Vol, like
+  any session: -3 dB, Extreme -8 dB.

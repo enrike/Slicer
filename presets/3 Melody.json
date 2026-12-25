@@ -1,0 +1,102 @@
+{
+ "app": "Slicer",
+ "version": 2,
+ "layerCount": 6,
+ "boxes": [
+  {
+   "x": 0.2,
+   "y": 0.3,
+   "m": false,
+   "vx": 0.2,
+   "vy": 0.9
+  },
+  {
+   "x": 0.8,
+   "y": 0.75,
+   "m": false,
+   "vx": -0.25,
+   "vy": -0.7
+  },
+  {
+   "x": 0.35,
+   "y": 0.5,
+   "m": false,
+   "vx": 0.3,
+   "vy": 0.8
+  },
+  {
+   "x": 0.65,
+   "y": 0.2,
+   "m": false,
+   "vx": -0.2,
+   "vy": -1
+  },
+  {
+   "x": 0.5,
+   "y": 0.85,
+   "m": false,
+   "vx": 0.15,
+   "vy": 0.6
+  },
+  {
+   "x": 0.9,
+   "y": 0.55,
+   "m": false,
+   "vx": -0.3,
+   "vy": -0.85
+  }
+ ],
+ "nodes": [
+  {
+   "x": 0.05,
+   "y": 0.58,
+   "vx": 0.5,
+   "vy": 0.4
+  },
+  {
+   "x": 0.101,
+   "y": 0.5,
+   "vx": -0.4,
+   "vy": 0.6
+  },
+  {
+   "x": 0.9167,
+   "y": 1.0,
+   "vx": 0.6,
+   "vy": -0.5
+  }
+ ],
+ "lockNodeAxes": [
+  {
+   "x": false,
+   "y": false
+  },
+  {
+   "x": false,
+   "y": false
+  },
+  {
+   "x": false,
+   "y": false
+  }
+ ],
+ "pitch": {
+  "b": -12,
+  "c": 0,
+  "t": 12,
+  "micro": true
+ },
+ "reverse": false,
+ "invertPan": false,
+ "bounce": true,
+ "auto": {
+  "box": 0.6
+ },
+ "master": 0.7079,
+ "masterDb": -3,
+ "bgColor": "#e5e7eb",
+ "snapGrid": false,
+ "pitchGrid": "scale",
+ "scale": "penta",
+ "guides": true
+}

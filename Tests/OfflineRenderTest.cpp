@@ -279,12 +279,12 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     check (heads[0]->getY() < heads[1]->getY() && heads[1]->getY() < heads[2]->getY(), "the panel ends with SAMPLING, SESSIONS, SETTINGS");
     check (save != nullptr && ! save->getParentComponent()->isVisible() && reset != nullptr && reset->isVisible() && panel->fitsWithoutScrolling(),
            "SESSIONS closed, SETTINGS open: only its controls are there");
-    check (badge ("No sessions"), "closed, SESSIONS tells that there are no sessions");
+    check (badge ("None selected"), "closed, SESSIONS tells that no session is selected");
     shot ("fold-first.png");
 
     const int y = heads[2]->getY();
     click (*heads[P::kSessionsCard]);
-    check (proc.cardOpen[P::kSessionsCard] && save->getParentComponent()->isVisible() && heads[2]->getY() > y && ! badge ("No sessions"),
+    check (proc.cardOpen[P::kSessionsCard] && save->getParentComponent()->isVisible() && heads[2]->getY() > y && ! badge ("None selected"),
            "a click on the title line opens SESSIONS and hides its badge");
     click (*heads[P::kSamplingCard]);
     shot ("fold-open.png");
@@ -348,9 +348,9 @@ static void testOldState (const juce::File& outDir)
     };
     check (ready ("two.wav") && p.getLayerCount() == 3 && std::abs (p.getParam ("masterDb") + 12.0f) < 0.05f && p.ui.background == juce::Colour (0xffeeddcc),
            "v0.4.1: its samples and settings are back");
-    check (p.store.displayNames() == juce::StringArray { "a first", "b second" } && p.store.selected == "b second.json"
-               && p.store.sessions["a first.json"].file == dir.getChildFile ("a first.json"), "v0.4.1: the same list, with the same session selected");
-    check (p.store.select (0) == "Session \"a first\" loaded." && ready ("one.wav") && p.getLayerCount() == 5
+    check (p.store.displayNames() == juce::StringArray { "1 Calm", "2 Rhythm", "3 Melody", "4 Extreme", "a first", "b second" } && p.store.selected == "b second.json"
+               && p.store.sessions["a first.json"].file == dir.getChildFile ("a first.json"), "v0.4.1: the same list, with the same session selected, and the presets");
+    check (p.store.select (4) == "Session \"a first\" loaded." && ready ("one.wav") && p.getLayerCount() == 5
                && std::abs (p.getParam ("boxSpeed") - 0.2f) < 0.005f && p.ui.background == juce::Colour (0xff336699) && p.lastMissingSamples.isEmpty(),
            "v0.4.1: its sessions open");
 
@@ -359,6 +359,100 @@ static void testOldState (const juce::File& outDir)
     P q;
     q.setStateInformation (again.getData(), (int) again.getSize());
     check (q.store.displayNames() == p.store.displayNames() && q.store.selected == "a first.json", "... and are kept when it is saved again");
+}
+
+/** The four presets (ixi-juce-guide §5). */
+static void testPresets (const juce::File& outDir)
+{
+    std::cout << "Presets" << std::endl;
+    using P = SlicerAudioProcessor;
+    const auto dir = outDir.getChildFile ("presets-test");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    const auto wavFile = dir.getChildFile ("loud.wav");
+    {
+        // as loud as a file can be: a chord of saws up to 0 dBFS that never stops
+        juce::AudioBuffer<float> b (1, 44100 * 3);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            float v = 0;
+            for (double f : { 110.0, 220.0, 331.0 }) v += (float) (2.0 * std::fmod (i * f / 44100.0, 1.0) - 1.0);
+            b.setSample (0, i, v);
+        }
+        b.applyGain (0.999f / b.getMagnitude (0, b.getNumSamples()));
+        std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (wavFile);
+        juce::WavAudioFormat wav;
+        auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
+        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+    juce::Image img (juce::Image::ARGB, 8, 8, true);
+    const auto png = dir.getChildFile ("mine.png");
+    { juce::FileOutputStream os (png); juce::PNGImageFormat().writeImageToStream (img, os); }
+
+    P p;
+    p.setPlayConfigDetails (0, 2, 48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+    ixi::SessionRow* row = nullptr;
+    std::function<void (juce::Component&)> look = [&] (juce::Component& c) { if (auto* x = dynamic_cast<ixi::SessionRow*> (&c)) row = x; for (auto* ch : c.getChildren()) look (*ch); };
+    look (*ed);
+    if (row == nullptr) { check (false, "the session row is there"); return; }
+    check (row->combo.getNumItems() == 4 && row->combo.getItemText (0) == "1 Calm" && p.store.selected.isEmpty(), "the list starts with the four presets, none selected");
+    p.takeNews();
+    row->combo.itemChosen (1);
+    check (p.takeNews().text == "Preset \"1 Calm\" loaded. Load a sample to hear it.", "with nothing loaded, the message says so");
+
+    p.loadSampleFiles ({ wavFile });
+    p.loadFieldImage (png);
+    waitFor ([&] { p.takeNewImage(); return p.getActiveSample() != nullptr && p.ui.image != nullptr; });
+    p.setParam ("clipStart", 0.25f);
+    p.setParam ("clipEnd", 0.75f);
+    p.setParam ("play", 1.0f);
+    juce::AudioBuffer<float> out;
+    int k = 0;
+    for (auto& [key, e] : p.store.sessions)
+    {
+        const auto text = juce::JSON::toString (e.data);
+        check (e.preset && ! e.data.hasProperty ("samples") && ! e.data.hasProperty ("activeSample") && ! e.data.hasProperty ("image") && ! e.data.hasProperty ("clip")
+                   && ! text.contains ("path") && ! text.contains ("\"name\""), key + ": a session without samples, image or paths");
+        p.takeNews();
+        row->combo.itemChosen (++k);
+        const auto news = p.takeNews();
+        const auto snap = p.snapshotSession();
+        bool same = true;
+        for (const auto& prop : e.data.getDynamicObject()->getProperties()) same = same && snap.hasProperty (prop.name);
+        check (news.error.isEmpty() && news.text == "Preset \"" + key.dropLastCharacters (5) + "\" loaded." && same && snap["layerCount"] == e.data["layerCount"] && snap["pitchGrid"] == e.data["pitchGrid"], key + ": opens");
+        check (p.getLibrary().size() == 1 && p.getActiveSample() != nullptr && p.ui.image != nullptr && p.ui.image->name == "mine.png"
+                   && std::abs (p.getParam ("clipStart") - 0.25f) < 1.0e-3f && std::abs (p.getParam ("clipEnd") - 0.75f) < 1.0e-3f && p.isPlaying(),
+               key + ": the sample, its region, the image and Play stay (" + (p.ui.image != nullptr ? p.ui.image->name : juce::String ("no image")) + ", " + juce::String (p.getParam ("clipStart"), 3) + " to " + juce::String (p.getParam ("clipEnd"), 3) + (p.isPlaying() ? ", playing)" : ", stopped)"));
+        const float peak = render (p, out, 40 * 48000 / 512);
+        const double rms = juce::Decibels::gainToDecibels ((double) out.getRMSLevel (0, 0, out.getNumSamples()));
+        check (peak > 0.05f && peak < 1.0f, key + ": 40 s of the loudest sample stay under 0 dBFS (peak " + juce::String (juce::Decibels::gainToDecibels (peak), 1) + ", RMS " + juce::String (rms, 1) + ")");
+        if (key.startsWith ("2"))
+        {
+            const auto mp = p.getModelParams();
+            bool inTime = true;
+            const double beat = computeSlice (mp, 4).L / getRate (mp, 4);
+            juce::StringArray beats;
+            for (int i = 0; i < p.getLayerCount(); ++i)
+            {
+                const double n = computeSlice (mp, i).L / getRate (mp, i) / beat * 3.0;
+                beats.add (juce::String (n / 3.0, 2));
+                inTime = inTime && std::abs (n - std::round (n)) < 0.02;
+            }
+            check (inTime, "2 Rhythm: the loops keep in time (" + beats.joinIntoString (", ") + ")");
+        }
+    }
+    // the ones taken off the list do not come back; a normal session without an image still removes it
+    p.store.remove (1);
+    juce::MemoryBlock state;
+    p.getStateInformation (state);
+    P q;
+    q.setStateInformation (state.getData(), (int) state.getSize());
+    check (q.store.displayNames() == juce::StringArray { "1 Calm", "3 Melody", "4 Extreme" }, "a preset taken off the list does not come back");
+    P none;
+    p.applySession (none.snapshotSession());
+    check (p.ui.image == nullptr, "a normal session without an image still removes it");
 }
 
 /** Background image (ixi-juce-guide §3): the copy, the sessions, the state, the panel and the field. */
@@ -557,10 +651,10 @@ static void testBackgroundImage (const juce::File& outDir)
         p->store.sessions["gone.json"] = { {}, gone };
         p->store.sessions["good.json"] = { {}, session };
         p->takeNews();
-        if (row != nullptr) { row->setSessions (p->store.displayNames(), -1); row->combo.itemChosen (1); }
+        if (row != nullptr) { row->setSessions (p->store.displayNames(), -1); row->combo.itemChosen (5); }
         auto news = p->takeNews();
         check (row != nullptr && news.error == "Session \"gone\" loaded. Missing: edges.png." && news.text.isEmpty(), "a session with something missing is told as an error (" + news.error + ")");
-        if (row != nullptr) row->combo.itemChosen (2);
+        if (row != nullptr) row->combo.itemChosen (6);
         news = p->takeNews();
         check (news.error.isEmpty() && news.text == "Session \"good\" loaded.", "... and a whole one is not");
         p->postStatus ("Could not", true); p->postStatus ("then");
@@ -582,7 +676,7 @@ static void testBackgroundImage (const juce::File& outDir)
     p->getStateInformation (state);
     P w;
     w.setStateInformation (state.getData(), (int) state.getSize());
-    check (state.getSize() < 40000 && shown (w, "edges.png") && w.store.sessions.size() == 1 && w.store.sessions["a.json"].data["image"]["path"] == session["image"]["path"],
+    check (state.getSize() < 40000 && shown (w, "edges.png") && w.store.sessions.size() == 5 && w.store.sessions["a.json"].data["image"]["path"] == session["image"]["path"],
            "the state links it too (" + juce::String ((int) state.getSize()) + " bytes)");
     p->store.sessions.clear();
 
@@ -633,7 +727,7 @@ static void testBackgroundImage (const juce::File& outDir)
         check (shows (y) && y.store.sessions["old.json"].data["image"]["data"].toString() == data && y.store.selected == "old.json", "a state of those builds opens with its images");
         P z;
         z.setStateInformation (block.getData(), (int) block.getSize() - 100);
-        check (z.store.sessions.size() == 1, "... also when it is cut short");
+        check (z.store.sessions.size() == 5, "... also when it is cut short");
     }
 
     // remove, reset
@@ -936,7 +1030,7 @@ int main (int argc, char** argv)
         auto restored = std::make_unique<SlicerAudioProcessor>();
         const int sv = restored->sessionsVersion.load();
         restored->setStateInformation (st.getData(), (int) st.getSize());
-        check (restored->store.sessions.size() == 2 && restored->store.selected == "b.json"
+        check (restored->store.sessions.size() == 6 && restored->store.selected == "b.json"
                    && restored->store.sessions["a.json"].file == outDir.getChildFile ("a.json")
                    && SlicerAudioProcessor::isSessionObject (restored->store.sessions["b.json"].data)
                    && restored->sessionsVersion.load() != sv, "session list survives save / restore of the state");
@@ -965,13 +1059,13 @@ int main (int argc, char** argv)
         {
             // the common session code (ixi-juce-guide §5), as the panel uses it
             auto& st2 = proc->store;
-            check (st2.displayNames() == juce::StringArray { "a", "b" } && st2.selectedIndex() == 1, "the session menu shows the names without .json");
+            check (st2.displayNames() == juce::StringArray { "1 Calm", "2 Rhythm", "3 Melody", "4 Extreme", "a", "b" } && st2.selectedIndex() == 5, "the session menu shows the names without .json");
             proc->setParam ("layers", 6.0f);
-            check (st2.select (1) == "Session \"b\" loaded." && st2.selected == "b.json", "picking a session applies it");
+            check (st2.select (5) == "Session \"b\" loaded." && st2.selected == "b.json", "picking a session applies it");
             check (st2.isSessionObject (proc->snapshotSession()) && ! st2.isSessionObject (juce::JSON::parse ("{\"app\":\"Slicer\"}")), "only whole Slicer sessions are taken");
             auto copy = std::make_unique<SlicerAudioProcessor>();
             copy->setStateInformation (st.getData(), (int) st.getSize());
-            check (copy->store.remove (1) == "Removed \"b\" from the list (the file is kept)." && copy->store.selected.isEmpty() && copy->store.sessions.size() == 1,
+            check (copy->store.remove (5) == "Removed \"b\" from the list (the file is kept)." && copy->store.selected.isEmpty() && copy->store.sessions.size() == 5,
                    "x takes the selected session off the list");
             auto good = outDir.getChildFile ("import-ok.json"), other = outDir.getChildFile ("import-other.json");
             good.replaceWithText (juce::JSON::toString (proc->snapshotSession()));
@@ -989,7 +1083,7 @@ int main (int argc, char** argv)
                    && juce::roundToInt (proc->getParam ("pitchMax")) == 12 && ! proc->isMuted (1)
                    && ! proc->ui.locks[1][0] && proc->ui.background == juce::Colour (0xffe5e7eb)
                    && proc->getLayerCount() == 8, "reset to default restores parameters and view");
-        check (proc->getActiveSample() != nullptr && proc->store.sessions.size() == 2 && proc->isPlaying() == (proc->getParam ("play") > 0.5f),
+        check (proc->getActiveSample() != nullptr && proc->store.sessions.size() == 6 && proc->isPlaying() == (proc->getParam ("play") > 0.5f),
                "reset keeps samples and the session list");
     }
 
@@ -1428,6 +1522,7 @@ int main (int argc, char** argv)
     }
 
     std::cout << "Background image" << std::endl;
+    testPresets (outDir);
     testBackgroundImage (outDir);
 
     std::cout << "Editor" << std::endl;
