@@ -20,35 +20,57 @@
 
 #pragma once
 
-#include <JuceHeader.h>
+#include "look/BackImage.h"
 #include <memory>
 
 namespace slicer
 {
-/** A picture of the user's behind the field (ixi-juce-guide §3 "Background image"). The sessions link its file, like the
-    samples. Never changed once made, so it can be shared between threads. */
+/** The user's picture behind the field (ixi-juce-guide §3 "Background image") and where it comes from. The sessions link its
+    file, like the samples. Reading and drawing: ixi::BackImage. Never changed once made, so it can be shared between threads. */
 struct FieldImage
 {
     juce::String name, path;                             // path: empty only for a copy (below)
     juce::String id;                                     // changes with the file or its contents
     juce::String data;                                   // only sessions of the first builds: a copy inside the session (data URL)
-    juce::Image image;                                   // ARGB; not valid: a link whose file is not there, or not read yet
+    juce::Image image;                                   // not valid: a link whose file is not there, or not read yet
 
-    static constexpr int kMaxSide = 3840;                // kept in memory no larger than a 4K screen needs
-    static constexpr float kDefaultAmount = 0.35f;
-
-    /** Reads a PNG or JPG, turned as its EXIF says. Slow: not on the message thread. nullptr when it cannot be read. */
-    static std::shared_ptr<const FieldImage> fromFile (const juce::File&);
+    /** Reads a PNG or JPG. Slow: not on the message thread. nullptr when it cannot be read. */
+    static std::shared_ptr<const FieldImage> fromFile (const juce::File& file)
+    {
+        const auto id = idOf (file);                     // before reading: if it changes meanwhile, it is read again next time
+        return make (file.getFileName(), file.getFullPathName(), id, {}, ixi::BackImage::load (file).image);
+    }
     /** Only the link, without the picture. */
-    static std::shared_ptr<const FieldImage> link (const juce::String& name, const juce::String& path);
-    /** The copy inside an old session. nullptr when the data is not a PNG or JPEG data URL, or is broken. */
-    static std::shared_ptr<const FieldImage> fromData (const juce::String& name, const juce::String& data);
-    static bool isImageFile (const juce::File& f)        { return f.hasFileExtension ("png;jpg;jpeg"); }
+    static std::shared_ptr<const FieldImage> link (const juce::String& name, const juce::String& path)
+    {
+        auto r = std::make_shared<FieldImage>();
+        r->name = name;
+        r->path = path;
+        r->id = "link|" + path;
+        return r;
+    }
+    /** The copy inside an old session. nullptr when it is broken. */
+    static std::shared_ptr<const FieldImage> fromData (const juce::String& name, const juce::String& data)
+    {
+        return make (name.isNotEmpty() ? name : juce::String ("image"), {}, "copy|" + juce::String::toHexString (data.hashCode64()), data,
+                     ixi::BackImage::unpack (data).image);
+    }
+    static bool isImageFile (const juce::File& f)        { return f.hasFileExtension (ixi::BackImage::kExtensions); }
     /** The id of a file as it is now (path and date). */
-    static juce::String idOf (const juce::File&);
-};
+    static juce::String idOf (const juce::File& f)       { return f.getFullPathName() + "|" + juce::String (f.getLastModificationTime().toMilliseconds()); }
 
-/** The area of an image scaled to w x h (ARGB). Filters over the whole area of each pixel, so that thin lines (a stave)
-    survive a large reduction. */
-juce::Image resample (const juce::Image& source, juce::Rectangle<double> area, int w, int h);
+private:
+    static std::shared_ptr<const FieldImage> make (const juce::String& name, const juce::String& path, const juce::String& id,
+                                                   const juce::String& data, const juce::Image& image)
+    {
+        if (! image.isValid()) return nullptr;
+        auto r = std::make_shared<FieldImage>();
+        r->name = name;
+        r->path = path;
+        r->id = id;
+        r->data = data;
+        r->image = image;
+        return r;
+    }
+};
 } // namespace slicer

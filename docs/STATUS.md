@@ -57,11 +57,11 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: bfe365a**: read up to there. Slicer has all of it except `look/BackImage.h` (see DECISIONS "Look": it waits for the guide's answer).
+- **Guide: 153b2d7**: read up to there. Slicer has all of it.
 - **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".
 - **Merged in PR #46** (2026-12-25; the owner tried the build: "todo ok"): the common session code, errors in red, the four presets, round thumbs in Pitch
   Range, sliders pixel by pixel, the seven more scales, the guide's look, Region and `FoldHead`.
-- **Next; confirm with the owner before starting**: `look/BackImage.h`, when the guide answers the proposal of 2026-12-25 (see DECISIONS "Look").
+- **Background image with the guide's `BackImage.h`**: done, branch `after-pr46` (local, not pushed). Nothing else is pending.
 - **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.

@@ -512,7 +512,7 @@ static void testBackgroundImage (const juce::File& outDir)
     };
     const auto wide = write (halves (4000, 1000), "wide.png");
     const auto copy = FieldImage::fromFile (wide);
-    check (copy != nullptr && copy->image.getWidth() == FieldImage::kMaxSide && copy->image.getHeight() == FieldImage::kMaxSide / 4 && copy->data.isEmpty()
+    check (copy != nullptr && copy->image.getWidth() == ixi::BackImage::kMaxSide && copy->image.getHeight() == ixi::BackImage::kMaxSide / 4 && copy->data.isEmpty()
                && copy->name == "wide.png" && copy->path == wide.getFullPathName() && near (copy->image.getPixelAt (100, 200), juce::Colours::red)
                && near (copy->image.getPixelAt (3700, 200), juce::Colours::blue),
            "an image is kept in memory at 3840 px at most");
@@ -530,7 +530,7 @@ static void testBackgroundImage (const juce::File& outDir)
             g.setColour (juce::Colours::black);
             for (int y = 20; y < 4000; y += 40) g.fillRect (0, y, 400, 2);
         }
-        const auto small = slicer::resample (stave, stave.getBounds().toDouble(), 40, 400);
+        const auto small = ixi::BackImage::resample (stave, stave.getBounds().toDouble(), 40, 400);
         int seen = 0;
         for (int y = 2; y < 400; y += 4) if (std::min ({ small.getPixelAt (20, y - 1).getBrightness(), small.getPixelAt (20, y).getBrightness(), small.getPixelAt (20, y + 1).getBrightness() }) < 0.95f) ++seen;
         check (seen >= 98, "thin lines survive a reduction to a tenth (" + juce::String (seen) + " of 100)");

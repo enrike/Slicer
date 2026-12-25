@@ -107,14 +107,14 @@ lack of capacity: "Re-run failed jobs" fixes it.
 - `Source/StandaloneApp.cpp` — custom standalone app (JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP):
   its Options menu only has Audio/MIDI settings; state save/load/reset lives in Session; on Linux it switches
   to JACK once if a server answers (ixi-juce-guide §4). Test it with `jackd -n test -d dummy` (see the guide).
-- `Source/FieldImage.*` — background image: reading the file (or the copy inside old sessions), scaling
+- `Source/FieldImage.h` — background image: the picture with its link (or the copy inside old sessions); `look/BackImage.h` reads and draws it
 - `Source/SampleRecorder.*` — SAMPLING card recorder (same as Lauki's); driven by the processor
   (`startSampler` / `stopSampler`, `captureInput` before the output is written, `process` after the master gain).
 - `Source/FieldComponent.*` — the 2D field (cached background/foreground images,
   signature-based redraw, playhead strips, animation fps throttle).
 - `Source/InspectorPanel.*`, `Source/Widgets.*`, `Source/UiKit.h` (only the short name `ui` for the shared look, `look/IxiUiKit.h`), `Source/HelpOverlay.*`.
 - `Source/session/`, `Source/look/`, `Source/ui/`, `Source/snippets/` — copied from the guide's `templates/` (same folders) without changes: the session list and its
-  rows (`SessionStore`, the processor's `store`; `SessionRow`), the look, Region, toasts, the pitch grid and scales. Never edit them here.
+  rows (`SessionStore`, the processor's `store`; `SessionRow`), the look, the background image, Region, toasts, the pitch grid and scales. Never edit them here.
 - `Tests/state-v0.4.1.xml` — a plugin state written by v0.4.1 (its folder is `@DIR@`): it must always open.
 - `Source/X11FullScreen.*` — Linux: asks the window manager for real full screen (used by `setFull` in PluginEditor).
 - `presets/*.json` — the four sessions inside the app (guide §5 "Presets"); no samples, image or region. Never rename them.

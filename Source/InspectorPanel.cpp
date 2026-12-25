@@ -392,7 +392,7 @@ public:
         amount.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         amount.setWantsKeyboardFocus (false);
         amount.setRange (0.0, 1.0, 0.0);
-        amount.setDoubleClickReturnValue (true, slicer::FieldImage::kDefaultAmount);
+        amount.setDoubleClickReturnValue (true, ixi::BackImage::kDefaultAmount);
         amount.setTooltip ("How much of the image shows over the background colour (double-click: 35%)");
         amount.onValueChange = [this]
         {
