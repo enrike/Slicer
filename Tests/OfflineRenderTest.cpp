@@ -973,6 +973,14 @@ int main (int argc, char** argv)
             copy->setStateInformation (st.getData(), (int) st.getSize());
             check (copy->store.remove (1) == "Removed \"b\" from the list (the file is kept)." && copy->store.selected.isEmpty() && copy->store.sessions.size() == 1,
                    "x takes the selected session off the list");
+            auto good = outDir.getChildFile ("import-ok.json"), other = outDir.getChildFile ("import-other.json");
+            good.replaceWithText (juce::JSON::toString (proc->snapshotSession()));
+            other.replaceWithText ("{\"app\":\"Lauki\",\"boxes\":[],\"nodes\":[]}");
+            int index = -1;
+            const auto fine = copy->store.importFiles ({ good }, index);
+            check (fine == "Imported 1 session." && ! copy->store.messageIsError && copy->store.keyAt (index) == "import-ok.json", "importing a session");
+            const auto mixed = copy->store.importFiles ({ other, good }, index);
+            check (mixed == "Imported 1 session. Not Slicer sessions: import-other.json." && copy->store.messageIsError, "... and another app's file is told as an error");
         }
 
         // Reset to default: parameters and view back to defaults, samples and session list kept

@@ -647,12 +647,6 @@ void SlicerAudioProcessorEditor::rebuildSessionList()
     sidePanel.setSessions (proc.store.displayNames(), proc.store.selectedIndex());
 }
 
-/** The common session code only gives the text of its messages: whether it tells that something could not be done. */
-static bool isStoreError (const juce::String& msg)
-{
-    return msg.startsWith ("Could not ") || msg.contains (" Not Slicer sessions: ");
-}
-
 /** Applies a session of the list; returns the message (with the samples and the image that could not be found). */
 static juce::String applyStoredSession (SlicerAudioProcessor& proc, int index)
 {
@@ -665,7 +659,7 @@ static juce::String applyStoredSession (SlicerAudioProcessor& proc, int index)
 
 void SlicerAudioProcessorEditor::selectSession (int index)
 {
-    if (const auto msg = applyStoredSession (proc, index); msg.isNotEmpty()) status (msg, isStoreError (msg) || ! proc.lastMissingSamples.isEmpty());
+    if (const auto msg = applyStoredSession (proc, index); msg.isNotEmpty()) status (msg, proc.store.messageIsError || ! proc.lastMissingSamples.isEmpty());
 }
 
 void SlicerAudioProcessorEditor::newSession()
@@ -700,7 +694,7 @@ void SlicerAudioProcessorEditor::saveSession()
     proc.store.saveWithDialog (chooser, lastDirectory, active != nullptr ? active->name : juce::String(), [this] (const juce::String& msg)
     {
         rebuildSessionList();
-        status (msg, isStoreError (msg));
+        status (msg, proc.store.messageIsError);
     });
 }
 
@@ -708,11 +702,12 @@ void SlicerAudioProcessorEditor::importSession()
 {
     proc.store.importWithDialog (chooser, lastDirectory, [this] (int index, const juce::String& msg)
     {
-        if (index < 0) { status (msg, isStoreError (msg)); return; }
+        const bool skipped = proc.store.messageIsError;             // some file was not a Slicer session
+        if (index < 0) { status (msg, skipped); return; }
         const auto applied = applyStoredSession (proc, index);      // the first imported session becomes the current one
         rebuildSessionList();
         const bool missing = ! proc.lastMissingSamples.isEmpty();
-        status (missing ? msg + " " + applied : msg, missing || isStoreError (msg));
+        status (missing ? msg + " " + applied : msg, missing || skipped);
     });
 }
 
