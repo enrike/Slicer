@@ -96,6 +96,9 @@ SlicerAudioProcessor::SlicerAudioProcessor()
       apvts (*this, nullptr, "PARAMS", createLayout())
 {
     formatManager.registerBasicFormats();
+    store.snapshot   = [this] { return snapshotSession(); };
+    store.apply      = [this] (const juce::var& session, const juce::File& file) { return applySession (session, file); };
+    store.looksValid = [] (const juce::var& v) { return isSessionObject (v); };
     for (int n = 0; n < 3; ++n)
     {
         raw.nodeX[n] = apvts.getRawParameterValue (nodeXId (n));
@@ -1138,19 +1141,6 @@ bool SlicerAudioProcessor::applySession (const juce::var& o, const juce::File& s
     return true;
 }
 
-/** The file of a { path, name } of a session: the path if it exists, else the name next to the session file. Not there: an
-    empty File, and `name` says what to look for. */
-static juce::File resolveFile (const juce::var& item, const juce::File& sessionFile, juce::String& name)
-{
-    const auto path = item["path"].toString();
-    name = item["name"].toString();
-    if (name.isEmpty()) name = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
-    if (juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile()) return juce::File (path);
-    if (sessionFile != juce::File() && name.isNotEmpty() && sessionFile.getSiblingFile (name).existsAsFile())
-        return sessionFile.getSiblingFile (name);   // moved together with the session file
-    return {};
-}
-
 void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::File& sessionFile)
 {
     using slicer::FieldImage;
@@ -1167,7 +1157,7 @@ void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::Fi
         return;
     }
     juce::String name;
-    const auto file = resolveFile (im, sessionFile, name);
+    const auto file = ixi::SessionStore::resolveFile (im, sessionFile, name);
     if (file == juce::File())
     {
         // the link stays, so that saving again does not lose it
@@ -1186,30 +1176,10 @@ void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::Fi
 
 void SlicerAudioProcessor::applySessionSamples (const juce::var& o, const juce::File& sessionFile)
 {
-    lastMissingSamples.clear();
-    const auto* arr = o["samples"].getArray();
-    if (arr == nullptr || arr->isEmpty())
-        return;                                   // e.g. web sessions: keep the current samples
-
-    const int wanted = isNumber (o["activeSample"]) ? (int) (double) o["activeSample"] : 0;
-    juce::Array<juce::File> files;
     int activate = -1;
-    for (int i = 0; i < arr->size(); ++i)
-    {
-        const auto& item = (*arr)[i];
-        juce::String name;
-        const auto f = resolveFile (item, sessionFile, name);
-        if (f == juce::File())
-        {
-            if (name.isNotEmpty()) lastMissingSamples.add (name);
-            continue;
-        }
-        if (i == wanted) activate = files.size();
-        files.add (f);
-    }
+    const auto files = ixi::SessionStore::resolveSamples (o, sessionFile, lastMissingSamples, activate);
     if (files.isEmpty())
-        return;
-    if (activate < 0) activate = 0;
+        return;                                   // e.g. web sessions: keep the current samples
 
     // Same files already loaded: just pick the active one, so switching sessions stays instant.
     const auto lib = getLibrary();
@@ -1423,20 +1393,7 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
     for (int i = 0; i < kNumFoldCards; ++i)
         state.setProperty (kFoldIds[i], cardOpen[(size_t) i], nullptr);
 
-    {
-        const juce::ScopedLock sl (sessionsLock);
-        juce::Array<juce::var> list;
-        for (auto& [key, entry] : sessions)
-        {
-            auto* o = new juce::DynamicObject();
-            o->setProperty ("key", key);
-            o->setProperty ("file", entry.file.getFullPathName());
-            o->setProperty ("data", entry.data);
-            list.add (juce::var (o));
-        }
-        state.setProperty ("sessions", juce::JSON::toString (juce::var (list), true), nullptr);
-        state.setProperty ("selectedSession", selectedSession, nullptr);
-    }
+    store.toState (state);
 
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
@@ -1508,20 +1465,15 @@ void SlicerAudioProcessor::readState (const void* data, int sizeInBytes)
 
     if (state.hasProperty ("sessions"))
     {
-        const juce::ScopedLock sl (sessionsLock);
-        sessions.clear();
-        const auto parsed = juce::JSON::parse (state["sessions"].toString());   // keep alive while iterating
-        if (const auto* list = parsed.getArray())
-            for (const auto& item : *list)
-            {
-                const auto key = item["key"].toString();
-                const auto path = item["file"].toString();
-                if (key.isEmpty() || ! isSessionObject (item["data"])) continue;
-                auto stored = item["data"];
-                restoreImageData (stored, images);
-                sessions[key] = { juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File(), stored };
-            }
-        selectedSession = state["selectedSession"].toString();
+        if (! images.empty())
+        {
+            auto list = juce::JSON::parse (state["sessions"].toString());
+            if (auto* items = list.getArray())
+                for (auto& item : *items)
+                    if (auto stored = item["data"]; stored.isObject()) restoreImageData (stored, images);   // the same object as in the list
+            state.setProperty ("sessions", juce::JSON::toString (list, true), nullptr);
+        }
+        store.fromState (state);
         ++sessionsVersion;
     }
 }

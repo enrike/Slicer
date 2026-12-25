@@ -21,6 +21,7 @@
 #include "InspectorPanel.h"
 #include "Readouts.h"
 #include "RegionEditor.h"
+#include "session/SessionRow.h"
 
 using namespace ui;
 
@@ -191,7 +192,7 @@ public:
                  &hRandom, &rndWhite, &rndBlack, &rndGrey, &rndWhiteGrey, &rndBox, &rndAll,
                  &hNodes, &boxSpeedLbl, &boxSpeed, &boxSpeedVal,
                  &hSampling, &hSessions, &hSettings, &sessionBadge, &gridBadge, &recMeter, &recBadge, &recSourceLbl, &recSourceCombo, &recGainLbl, &recGain, &recGainVal, &recStartLbl, &recThreshold, &recStartVal, &recActiveLbl, &recActiveSeg, &recBtn,
-                 &sessionLbl, &sessionCombo, &removeBtn, &saveBtn, &importBtn, &newBtn, &resetBtn,
+                 &sessionRow, &resetBtn,
                  &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR,
                  &gridLbl, &gridCombo, &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn,
                  &imageLbl, &imageBtn, &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
@@ -395,30 +396,15 @@ public:
         recBtn.onClick = [this] { proc.toggleSampler(); tickSampler (true); };
 
         // ---- settings ----
-        sessionLbl.setText ("Session");
-        sessionCombo.setTextWhenNoChoicesAvailable ("No sessions");
-        sessionCombo.setTextWhenNothingSelected ("No sessions");
-        sessionCombo.onChange = [this]
-        {
-            removeBtn.setEnabled (sessionCombo.getSelectedItemIndex() >= 0);
-            if (! updating && actions.selectSession) actions.selectSession (sessionCombo.getSelectedItemIndex());
-        };
-        sessionCombo.onReselect = sessionCombo.onChange;   // picking the current session again reloads it
-        saveBtn.onClick   = [this] { if (actions.saveSession) actions.saveSession(); };
-        importBtn.onClick = [this] { if (actions.importSession) actions.importSession(); };
+        sessionRow.onSelect = [this] (int index) { if (actions.selectSession) actions.selectSession (index); };
+        sessionRow.onRemove = [this] (int index) { if (actions.removeSession) actions.removeSession (index); };
+        sessionRow.onSave   = [this] { if (actions.saveSession) actions.saveSession(); };
+        sessionRow.onImport = [this] { if (actions.importSession) actions.importSession(); };
+        sessionRow.onNew    = [this] { if (actions.newSession) actions.newSession(); };
+        sessionRow.setNewSessionTooltip ("Start from scratch: removes the loaded samples and goes back to the default settings "
+                                         "(saved sessions and the list are kept)");
         resetBtn.setTooltip ("Back to the default settings (keeps the samples and the session list)");
         resetBtn.onConfirm = [this] { if (actions.resetToDefault) actions.resetToDefault(); };
-        newBtn.setTooltip ("Start from scratch: removes the loaded samples and goes back to the default settings "
-                           "(saved sessions and the list are kept)");
-        newBtn.onConfirm = [this] { if (actions.newSession) actions.newSession(); };
-        removeBtn.setTooltip ("Remove the selected session from the list (its file is not deleted)");
-        removeBtn.onClick = [this]
-        {
-            if (actions.removeSession && sessionCombo.getSelectedItemIndex() >= 0)
-                actions.removeSession (sessionCombo.getSelectedItemIndex());
-        };
-        saveBtn.setTooltip ("Save the session (settings and loaded samples) to a JSON file");
-        importBtn.setTooltip ("Import Slicer JSON session(s): select one or several files");
 
         pitchLbl.setText ("Pitch Range");
         pitchVal.setFont (mono (10.0f));
@@ -531,13 +517,7 @@ public:
 
     void setSessions (const juce::StringArray& names, int selectedIndex)
     {
-        const juce::ScopedValueSetter<bool> svs (updating, true);
-        sessionCombo.clear (juce::dontSendNotification);
-        for (int i = 0; i < names.size(); ++i) sessionCombo.addItem (names[i], i + 1);
-        sessionCombo.setTextWhenNothingSelected (u8 (names.isEmpty() ? "No sessions"
-                                                                     : "None selected"));
-        if (selectedIndex >= 0) sessionCombo.setSelectedItemIndex (selectedIndex, juce::dontSendNotification);
-        removeBtn.setEnabled (selectedIndex >= 0);
+        sessionRow.setSessions (names, selectedIndex);
         sessionName = selectedIndex >= 0 ? names[selectedIndex] : u8 (names.isEmpty() ? "No sessions" : "None selected");
         sessionBadge.setTooltip (selectedIndex >= 0 ? sessionName : juce::String());
         placeFoldBadges();
@@ -858,18 +838,10 @@ public:
         if (foldHead (Proc::kSessionsCard))
         {
             y += mt;
-            auto row = juce::Rectangle<int> (x0, y, w, rowH);
-            place (sessionLbl, row.removeFromLeft (sessionLbl.getIdealWidth()));
-            row.removeFromLeft (6);
-            rightAlign (row, importBtn, 50);
-            rightAlign (row, saveBtn, 40);
-            rightAlign (row, removeBtn, 22);
-            place (sessionCombo, row);
-            y += rowH + 4;
-            place (newBtn, { x0, y, 84, 20 });
-            y += 20;
+            place (sessionRow, { x0, y, w, ixi::SessionRow::idealHeight });
+            y += ixi::SessionRow::idealHeight;
         }
-        endFold (Proc::kSessionsCard, { &sessionLbl, &sessionCombo, &removeBtn, &saveBtn, &importBtn, &newBtn });
+        endFold (Proc::kSessionsCard, { &sessionRow });
 
         // ===== SETTINGS =====
         beginCard();
@@ -1001,13 +973,13 @@ private:
     StyledButton recBtn { "Sample (R)", StyledButton::danger(), 10.5f };
     TextItem libraryCount, sampleLbl { lblFont() }, revLbl { lblFont() }, invLbl { lblFont() },
              layersLbl { lblFont() }, boxSpeedLbl { lblFont() }, boxSpeedVal { mono (10.0f), slate700, juce::Justification::centredRight },
-             sessionLbl { lblFont() }, pitchLbl { lblFont() }, pitchVal { mono (10.0f), slate700, juce::Justification::centredRight },
+             pitchLbl { lblFont() }, pitchVal { mono (10.0f), slate700, juce::Justification::centredRight },
              pitchScaleL { mono (9.0f), muted }, pitchScaleC { mono (9.0f), muted, juce::Justification::centred },
              pitchScaleR { mono (9.0f), muted, juce::Justification::centredRight }, bgLbl { lblFont() },
              gridLbl { lblFont() };
     TextItem nodeText[3];
     juce::ComboBox sampleCombo, layersCombo, gridCombo, scaleCombo;
-    ReselectComboBox sessionCombo;
+    ixi::SessionRow sessionRow { "Slicer" };
     StyledButton loadBtn { "Load Sample(s)", StyledButton::dark(), 10.0f },
                  rndWhite { "White", StyledButton::normal(), 10.0f, true },
                  rndBlack { "Black", StyledButton::normal(), 10.0f, true },
@@ -1015,13 +987,10 @@ private:
                  rndWhiteGrey { "White+Grey", StyledButton::normal(), 10.0f, true },
                  rndBox { "Layers (L)", StyledButton::normal(), 10.0f, true },
                  rndAll { "All (Layers + Control)", StyledButton::dark(), 10.0f, true },
-                 saveBtn { "Save", StyledButton::dark(), 10.0f }, importBtn { "Import", StyledButton::normal(), 10.0f },
                  guidesBtn { "Hide Guides (G)", StyledButton::normal(), 10.0f };
     ConfirmButton deleteBtn { "delete", StyledButton::danger(), 10.0f },
                   deleteAllBtn { "delete all", StyledButton::danger(), 10.0f },
-                  resetBtn { "reset to default", StyledButton::danger(), 10.0f },
-                  newBtn { "new session", StyledButton::normal(), 10.0f };
-    StyledButton removeBtn { u8 (SLICER_TIMES), StyledButton::danger(), 12.0f };   // no confirmation: the file is kept
+                  resetBtn { "reset to default", StyledButton::danger(), 10.0f };
     StyledButton axisBtn[3][2] { { { "X", StyledButton::axis(), 9.0f, true }, { "Y", StyledButton::axis(), 9.0f, true } },
                                  { { "X", StyledButton::axis(), 9.0f, true }, { "Y", StyledButton::axis(), 9.0f, true } },
                                  { { "X", StyledButton::axis(), 9.0f, true }, { "Y", StyledButton::axis(), 9.0f, true } } };

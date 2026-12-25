@@ -69,7 +69,7 @@ private:
     void resetToDefault();
     void newSession();
     void removeSession (int index);
-    void rebuildSessionList (const juce::String& selectKey);
+    void rebuildSessionList();
     void chooseBackground (juce::Component& anchor);
     void chooseImage();
     void onEngineBadgeClicked();

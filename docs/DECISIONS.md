@@ -133,6 +133,9 @@ behave the same. Add a line whenever something new is decided.
   Slicer's quoted-name style), "Recording failed: <why>"; a second file in the same second gets "(2)".
 
 ## Sessions
+- **The common session code** (owner, 2026-12-24; ixi-juce-guide §5 "One session code"): the guide's `SessionStore.h` and `SessionRow.h`,
+  unchanged. The state keeps the same format, so the lists of earlier versions open (SlicerTest, with a state written by v0.4.1). In Slicer
+  `new session` also removes the samples: its tooltip says so (`setNewSessionTooltip`).
 - JSON with `"app"`, settings, `samples` [{path, name}] and `activeSample`. Sessions of
   another app are refused. Suggested name `<app>-<sample>-<date>.json`.
 - Samples: absolute path, else looked for by name next to the session file; missing ones are

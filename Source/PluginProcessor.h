@@ -24,6 +24,7 @@
 #include "SlicerModel.h"
 #include "SampleRecorder.h"
 #include "FieldImage.h"
+#include "session/SessionStore.h"
 #include <map>
 #include <condition_variable>
 #include <thread>
@@ -218,13 +219,10 @@ public:
         Keeps the loaded samples, the session list and the play state. */
     void resetToDefaults();
 
-    // Session list shown in the panel; saved with the plugin / standalone state.
-    // Message thread only (getStateInformation reads it under sessionsLock).
-    struct StoredSession { juce::File file; juce::var data; };
-    std::map<juce::String, StoredSession> sessions;     // key = file name (sorted)
-    juce::String selectedSession;
+    // Session list shown in the panel; saved with the plugin / standalone state (ixi-juce-guide §5: the common code).
+    // Message thread only (getStateInformation reads it under its lock).
+    ixi::SessionStore store { "Slicer" };
     std::atomic<int> sessionsVersion { 0 };             // bumped when the list is replaced from a saved state
-    juce::CriticalSection sessionsLock;
 
     //==============================================================================
     // Recording of the master output to WAV
