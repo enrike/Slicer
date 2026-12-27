@@ -25,28 +25,9 @@
 #include "SampleRecorder.h"
 #include "FieldImage.h"
 #include "source/Limiter.h"
+#include "snippets/TimedMessageLock.h"
 #include "session/SessionStore.h"
 #include <map>
-#include <condition_variable>
-#include <thread>
-#include <mutex>
-
-//==============================================================================
-/** Locks the message thread from another thread, but gives up after timeoutMs: some hosts
-    (JUCE-based ones, for example) block their message thread while they ask a plugin for its
-    state from another thread, and waiting for it would hang both. */
-class TimedMessageLock
-{
-public:
-    explicit TimedMessageLock (int timeoutMs);
-    ~TimedMessageLock();
-    bool isLocked() const noexcept                      { return locked; }
-
-private:
-    juce::MessageManager::Lock lock;
-    bool locked = false;
-    JUCE_DECLARE_NON_COPYABLE (TimedMessageLock)
-};
 
 //==============================================================================
 /** An audio file decoded into memory, plus the overview peaks used for drawing. */
@@ -110,8 +91,7 @@ public:
     // not answer in time, getState returns the last state built on the message thread and
     // setState is applied there right after. Declared first, so the destructor's lock is
     // released after every other member is gone.
-    std::unique_ptr<TimedMessageLock> destructionLock;
-    static std::unique_ptr<TimedMessageLock> lockMessageThreadIfNeeded();
+    std::unique_ptr<ixi::TimedMessageLock> destructionLock;
 
     //==============================================================================
     // Parameters
@@ -254,7 +234,8 @@ public:
     bool isSamplerActive() const                        { return recorder.getState() != slicer::SampleRecorder::State::Idle; }
     void toggleSampler();
     void startSampler();
-    void stopSampler();
+    void stopSampler (bool rateChanged = false);
+    void endRecordingsOfAnotherRate();                  // message thread: SAMPLING and Rec WAV
     void checkSamplerLimit();                           // stops at kRecMaxSeconds (called by the timers)
     juce::File recordingsFolder() const;
     juce::File nextRecordingFile() const;
@@ -290,6 +271,8 @@ private:
     juce::CriticalSection stateCacheLock;
     juce::MemoryBlock stateCache, pendingState;         // under stateCacheLock
     bool hasPendingState = false;                       // under stateCacheLock
+    juce::uint32 stateCounter = 0;                      // one more with every setState, under stateCacheLock
+    void forgetPendingState (juce::uint32 applied);     // only after refreshStateCache()
 
     void rebuildBoxes (int count, const juce::Array<juce::var>* custom);
     void applySessionSamples (const juce::var& session, const juce::File& sessionFile);
@@ -317,7 +300,7 @@ private:
     std::array<Voice, slicer::kMaxLayers> voices;
     int outputChannels (const juce::AudioBuffer<float>&) const;   // 1 or 2: the channels the host hears
 
-    double hostSampleRate = 44100.0;
+    std::atomic<double> hostSampleRate { 44100.0 }, recordingRate { 44100.0 };   // recordingRate: of the Rec WAV file
     double masterGainSmoothed = 0.0;
     ixi::Limiter limiter;                              // at the output, after Vol (ixi-juce-guide §6)
     bool wasPlaying = false, lastReverse = false;

@@ -203,6 +203,15 @@ behave the same. Add a line whenever something new is decided.
   the presets too. Row `Limiter` in SETTINGS; an amber badge says how much it takes off, the most of the last second.
 - The tests of the presets' level turn it off, or they would always pass.
 
+## Recordings, host state and NaN (guide §6, §10; 2026-12-27)
+- When the sample rate changes, SAMPLING and Rec WAV end and it is told in red; the files keep what was played at their rate, and the sample is
+  loaded as usual.
+- Sampling goes from Waiting to Recording with `compare_exchange_strong`: stopped in that very block, it stays stopped.
+- Space, R, V and F11 held down count once (`isRepeat`).
+- Host state: `snippets/TimedMessageLock.h`. A state that is being applied stays as the pending one until the cache has it, so a host that asks
+  meanwhile never gets the one from before.
+- A parameter that a host sets to NaN counts as its default (`finiteOr`, `getParam`). NaN and infinite samples of a broken file are silence.
+
 ## Code review (2026-12-19)
 - Checked with ASan + UBSan and TSan builds of SlicerTest (see CLAUDE.md, Build & test).
 - A drag cancelled by opening Help ends the node's host gestures (touch automation stopped writing).

@@ -101,7 +101,8 @@ private:
     HelpOverlay help;
     bool panelVisible = true;
     bool full = false;                            // full screen: only the field. Never saved
-    juce::KeyPress heldFullKey;                   // V / F11 while it is held: its auto-repeat must not toggle
+    std::vector<juce::KeyPress> heldKeys;         // Space, R, V and F11 while they are held: their auto-repeat must not toggle
+    bool isRepeat (const juce::KeyPress&);
     bool maximiseButtonRequested = false;
     bool windowMaximised = false;                 // our own record: the window manager may lose JUCE's
     juce::Rectangle<int> windowRestoreBounds;     // size to go back to when un-maximising

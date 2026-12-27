@@ -20,6 +20,9 @@ field). Standalone + VST3 + LV2 (+ AU on macOS). License: GPL-3.0-or-later.
   `gh api -X PUT repos/enrike/Slicer/pulls/<n>/merge`.
 - Versions: `v0.x.y` until the app is considered finished (v1.0.0). Keep `project(... VERSION)`
   in CMakeLists.txt equal to the tag.
+- Before a release: the version bump goes on a branch `release-X.Y.Z` (never `vX.Y.Z`), then a **full build of that branch** (nobody has to ask for
+  it): `gh api -X POST repos/enrike/Slicer/actions/workflows/build.yml/dispatches -f ref=release-X.Y.Z`. No merge and no "now you can tag" until
+  the three platforms, the tests and pluginval pass (and the run was not cancelled).
 - Releases: only when the user asks, from `main`. A `v*` tag builds the three platforms and the
   workflow publishes the Release "Slicer vX.Y.Z" with `Slicer-vX.Y.Z-<Platform>.zip`. This
   session cannot push tags nor create/edit releases (403): the user creates the tag from their

@@ -296,7 +296,7 @@ void SlicerAudioProcessorEditor::resized()
 //==============================================================================
 void SlicerAudioProcessorEditor::timerCallback()
 {
-    if (heldFullKey.isValid() && ! heldFullKey.isCurrentlyDown()) heldFullKey = {};
+    heldKeys.erase (std::remove_if (heldKeys.begin(), heldKeys.end(), [] (const auto& k) { return ! k.isCurrentlyDown(); }), heldKeys.end());
     if (full)
     {
         // the way out shows while the pointer is near the top and nothing is being dragged
@@ -439,6 +439,15 @@ void SlicerAudioProcessorEditor::parentHierarchyChanged()
 }
 
 //==============================================================================
+/** The same key again without having been released: only the first press counts. */
+bool SlicerAudioProcessorEditor::isRepeat (const juce::KeyPress& key)
+{
+    for (const auto& k : heldKeys)
+        if (k.getKeyCode() == key.getKeyCode()) return true;
+    if (key.isCurrentlyDown()) heldKeys.push_back (key);
+    return false;
+}
+
 bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
 {
     const auto mods = key.getModifiers();
@@ -460,13 +469,11 @@ bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
     }
     if (ch == 'v' || key == juce::KeyPress::F11Key)
     {
-        if (heldFullKey.isValid()) return true;
-        if (key.isCurrentlyDown()) heldFullKey = key;
-        setFull (! full);
+        if (! isRepeat (key)) setFull (! full);
         return true;
     }
 
-    if (key == juce::KeyPress::spaceKey)               { togglePlay(); return true; }
+    if (key == juce::KeyPress::spaceKey)               { if (! isRepeat (key)) togglePlay(); return true; }
     if (ch >= '1' && ch <= '8')
     {
         const int idx = (int) (ch - '1');
@@ -476,7 +483,7 @@ bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
     switch (ch)
     {
         case 'l': proc.randomizeBoxes(); status ("Layers scrambled."); return true;
-        case 'r': proc.toggleSampler(); return true;   // R = Sampling, same key as Lauki
+        case 'r': if (! isRepeat (key)) proc.toggleSampler(); return true;   // R = Sampling, same key as Lauki
         case 'n':
         {
             bool any = false;
