@@ -61,7 +61,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   kept until it is applied (`snippets/TimedMessageLock.h`), a recording ends when the sample rate changes, the sampler's Waiting to Recording
   change is atomic and a held `R` counts once, CI `concurrency` and a full build before the tag, whether Esc clears the selection, NaN in a gliding
   parameter. For the owner to decide: a right-button menu on the layers, a built-in sound for the first start.
-- **First batch** (owner, 2026-12-27), branch `common-batch-1`, not pushed yet: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
+- **First batch** (owner, 2026-12-27), branch `common-batch-1`, pushed, not tried by the owner yet: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
   limiter, the system's sound card on Linux. See DECISIONS.
 - **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".
 - **Merged in PR #46** (2026-12-25; the owner tried the build: "todo ok"): the common session code, errors in red, the four presets, round thumbs in Pitch
