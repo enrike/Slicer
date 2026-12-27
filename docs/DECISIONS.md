@@ -39,7 +39,8 @@ behave the same. Add a line whenever something new is decided.
 - The app reopens with the state it was closed with (settings file).
 
 - **Full screen** (shared rule, owner, 2026-12-24; ixi-juce-guide §3): only the field. The last button of the bar
-  (hidden when the bar has no room), V or F11 in and out; Esc cancels a drag or closes Help first, then leaves, and never
+  (hidden when the bar has no room), V or F11 in and out; Esc: each press does the first that applies: cancels a drag, closes Help,
+  leaves full screen, clears the selection of boxes (owner, 2026-12-27; `escapePressed`), and held down only the first; it never
   stops the sound; "Exit Full Screen" at the top right while the pointer is within 60 px of the top. Never saved. C does
   nothing meanwhile. In a plugin the field fills the plugin's window.
   - Standalone: `Desktop::setKioskModeComponent` on the window. On Linux that only sets the size, so the window manager is
@@ -203,6 +204,15 @@ behave the same. Add a line whenever something new is decided.
   the presets too. Row `Limiter` in SETTINGS; an amber badge says how much it takes off, the most of the last second.
 - The tests of the presets' level turn it off, or they would always pass.
 
+## Recordings, host state and NaN (guide §6, §10; 2026-12-27)
+- When the sample rate changes, SAMPLING and Rec WAV end and it is told in red; the files keep what was played at their rate, and the sample is
+  loaded as usual.
+- Sampling goes from Waiting to Recording with `compare_exchange_strong`: stopped in that very block, it stays stopped.
+- Space, R, V and F11 held down count once (`isRepeat`).
+- Host state: `snippets/TimedMessageLock.h`. A state that is being applied stays as the pending one until the cache has it, so a host that asks
+  meanwhile never gets the one from before.
+- A parameter that a host sets to NaN counts as its default (`finiteOr`, `getParam`). NaN and infinite samples of a broken file are silence.
+
 ## Code review (2026-12-19)
 - Checked with ASan + UBSan and TSan builds of SlicerTest (see CLAUDE.md, Build & test).
 - A drag cancelled by opening Help ends the node's host gestures (touch automation stopped writing).
@@ -246,6 +256,12 @@ behave the same. Add a line whenever something new is decided.
   to the semitone ticks, in every grid mode; `+4.5` for a number between semitones (with its own 7 px tick);
   never closer than 12 px. Ranges with both ends of the same sign squeeze the range into one half: there the rule
   can fail (e.g. +35..+36 has no room for any number), as the ticks already did.
+
+## A sound inside the app (guide §4; owner, 2026-12-27)
+- `Resources/snake.flac`, chosen by the owner, who confirmed that it may be distributed: 12.83 s, stereo, 719 KB, as it came. A new processor has it in the library, stopped, so the
+  first Play sounds. Deleted, or after "new session", it does not come back; a state or a project without it does not get it.
+- In the sessions its path is `builtin:snake` and its name `snake`. The web app ignores it; an older Slicer says that it is missing.
+- In the tests `SlicerAudioProcessor::startWithSound` is false, except in "Sound inside".
 
 ## Presets (Dec 2026)
 The four of the guide (§5 "Presets"), in `presets/`. They bring no samples: they play the user's, so they are made to work with any sound and length.

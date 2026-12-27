@@ -296,7 +296,12 @@ void SlicerAudioProcessorEditor::resized()
 //==============================================================================
 void SlicerAudioProcessorEditor::timerCallback()
 {
-    if (heldFullKey.isValid() && ! heldFullKey.isCurrentlyDown()) heldFullKey = {};
+    heldKeys.erase (std::remove_if (heldKeys.begin(), heldKeys.end(), [] (const auto& k) { return ! k.isCurrentlyDown(); }), heldKeys.end());
+    // the Esc that closes a menu, still held, comes here as a new press when it repeats
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) lastModalMs = nowMs;
+    const juce::KeyPress esc (juce::KeyPress::escapeKey);
+    if (nowMs - lastModalMs < 100.0 && esc.isCurrentlyDown()) isRepeat (esc);
     if (full)
     {
         // the way out shows while the pointer is near the top and nothing is being dragged
@@ -439,34 +444,48 @@ void SlicerAudioProcessorEditor::parentHierarchyChanged()
 }
 
 //==============================================================================
+/** The same key again without having been released: only the first press counts. */
+bool SlicerAudioProcessorEditor::isRepeat (const juce::KeyPress& key)
+{
+    for (const auto& k : heldKeys)
+        if (k.getKeyCode() == key.getKeyCode()) return true;
+    if (key.isCurrentlyDown()) heldKeys.push_back (key);
+    return false;
+}
+
+/** Each press does one thing, the first that applies, and it never stops the sound (ixi-juce-guide §3). */
+bool SlicerAudioProcessorEditor::escapePressed()
+{
+    if (isRepeat (juce::KeyPress (juce::KeyPress::escapeKey))) return true;   // held: it does not go on to the next one
+    if (field.isInteracting())                                          { field.cancelInteraction(); return true; }
+    if (juce::Desktop::getInstance().getMainMouseSource().isDragging()) return true;   // a slider or a button in use
+    if (help.isVisible())                                               { closeHelp(); return true; }
+    if (full)                                                           { setFull (false); return true; }
+    return field.clearSelection();
+}
+
 bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
 {
     const auto mods = key.getModifiers();
     if (mods.isCommandDown() || mods.isCtrlDown()) return false;
 
+    if (key == juce::KeyPress::escapeKey) return escapePressed();
+
     const auto ch = juce::CharacterFunctions::toLowerCase (key.getTextCharacter());
     if (help.isVisible())
     {
-        if (key == juce::KeyPress::escapeKey || ch == 'h' || ch == '?') { closeHelp(); return true; }
+        if (ch == 'h' || ch == '?') { closeHelp(); return true; }
         return true;
     }
     if ((ch == 'h' || ch == '?') && ! mods.isAltDown()) { openHelp(); return true; }
 
-    if (key == juce::KeyPress::escapeKey)              // a drag first, then full screen; it never stops the sound
-    {
-        if (field.isInteracting()) { field.cancelInteraction(); return true; }
-        if (full)                  { setFull (false); return true; }
-        return false;
-    }
     if (ch == 'v' || key == juce::KeyPress::F11Key)
     {
-        if (heldFullKey.isValid()) return true;
-        if (key.isCurrentlyDown()) heldFullKey = key;
-        setFull (! full);
+        if (! isRepeat (key)) setFull (! full);
         return true;
     }
 
-    if (key == juce::KeyPress::spaceKey)               { togglePlay(); return true; }
+    if (key == juce::KeyPress::spaceKey)               { if (! isRepeat (key)) togglePlay(); return true; }
     if (ch >= '1' && ch <= '8')
     {
         const int idx = (int) (ch - '1');
@@ -476,7 +495,7 @@ bool SlicerAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
     switch (ch)
     {
         case 'l': proc.randomizeBoxes(); status ("Layers scrambled."); return true;
-        case 'r': proc.toggleSampler(); return true;   // R = Sampling, same key as Lauki
+        case 'r': if (! isRepeat (key)) proc.toggleSampler(); return true;   // R = Sampling, same key as Lauki
         case 'n':
         {
             bool any = false;

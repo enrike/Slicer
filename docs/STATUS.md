@@ -57,10 +57,10 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: b525031**: read up to there. Still missing in Slicer, for a second batch (not started, ask the owner first): a waiting plugin state is
-  kept until it is applied (`snippets/TimedMessageLock.h`), a recording ends when the sample rate changes, the sampler's Waiting to Recording
-  change is atomic and a held `R` counts once, CI `concurrency` and a full build before the tag, whether Esc clears the selection, NaN in a gliding
-  parameter. For the owner to decide: a right-button menu on the layers, a built-in sound for the first start.
+- **Guide: b525031**: read up to there. No right-button menu on the layers
+  (the guide session says that the owner decided it there, 2026-12-27).
+- **Second batch** (owner, 2026-12-27), tried by the owner and merged from `common-batch-2`: recordings end when the sample rate changes, held keys count once,
+  the waiting plugin state is kept until it is applied, NaN from a host, CI `concurrency`, Esc clears the selection; and the sound inside the app (`snake`). See DECISIONS.
 - **First batch** (owner, 2026-12-27), merged in PR #48, tried by the owner: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
   limiter, the system's sound card on Linux. See DECISIONS.
 - **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".

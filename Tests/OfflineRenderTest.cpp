@@ -532,6 +532,199 @@ static void testLimiterAndEditor (const juce::File& outDir)
     loud.deleteFile();
 }
 
+/** The sound inside the app (ixi-juce-guide §4). */
+static void testSoundInside (const juce::File& outDir)
+{
+    std::cout << "Sound inside" << std::endl;
+    using P = SlicerAudioProcessor;
+    juce::MemoryBlock without, with;
+    P empty;                                      // startWithSound is still false
+    empty.getStateInformation (without);
+
+    P::startWithSound = true;
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    P p;
+    const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+    P::startWithSound = false;
+    p.setPlayConfigDetails (0, 2, 48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+    juce::AudioBuffer<float> out;
+    check (p.getLibrary().size() == 1 && p.getActiveSample() != nullptr && p.getActiveSample()->name == "snake" && std::abs (p.getActiveSample()->getDurationSeconds() - 12.83) < 0.01,
+           "the first start has it (made in " + juce::String (ms, 0) + " ms)");
+    check (! p.isPlaying() && render (p, out, 20) <= 0.0f, "... stopped");
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        auto f = outDir.getChildFile ("first-start.png");
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f), os);
+    }
+    p.setParam ("play", 1.0f);
+    p.takeLimiterDb();
+    const float peak = render (p, out, 20 * 48000 / 512);
+    check (peak > 0.05f && peak < 0.9f && p.takeLimiterDb() > -0.1f, "the first Play sounds at a moderate level (peak " + juce::String (juce::Decibels::gainToDecibels (peak), 1) + " dBFS, RMS " + juce::String (juce::Decibels::gainToDecibels (out.getRMSLevel (0, 0, out.getNumSamples())), 1) + ")");
+
+    const auto session = p.snapshotSession();
+    check (session["samples"][0]["path"].toString() == "builtin:snake" && session["samples"][0]["name"].toString() == "snake", "the session writes it as built in");
+    p.getStateInformation (with);
+    P q;
+    q.setStateInformation (with.getData(), (int) with.getSize());
+    waitFor ([&] { return ! q.isLoadingSamples() && q.getActiveSample() != nullptr; });
+    check (q.getLibrary().size() == 1 && q.getActiveSample() != nullptr && q.getActiveSample()->name == "snake" && q.lastMissingSamples.isEmpty(), "a state brings it back");
+
+    const auto wav = writeTestWav (outDir);
+    p.loadSampleFiles ({ wav });
+    waitFor ([&] { return ! p.isLoadingSamples() && p.getLibrary().size() == 2; });
+    P r;
+    r.applySession (p.snapshotSession());
+    waitFor ([&] { return ! r.isLoadingSamples() && r.getLibrary().size() == 2; });
+    check (r.getLibrary().size() == 2 && r.getLibrary()[0]->name == "snake" && r.getActiveIndex() == 1, "... also together with other samples");
+
+    p.removeSample (0);
+    p.getStateInformation (without);
+    for (const bool old : { false, true })
+    {
+        P::startWithSound = true;
+        P s;
+        P::startWithSound = false;
+        if (old) { p.clearLibrary(); p.getStateInformation (without); }
+        s.setStateInformation (without.getData(), (int) without.getSize());
+        waitFor ([&] { return ! s.isLoadingSamples(); });
+        bool has = false;
+        for (auto* x : s.getLibrary()) has = has || x->name == "snake";
+        check (! has && s.getLibrary().size() == (old ? 0 : 1), old ? "nor a state without samples" : "deleted, a saved state does not get it back");
+    }
+}
+
+/** Guide rows 27, 29 and 32, and what may put a NaN in the engine (ixi-juce-guide §6, §10). */
+static void testRecordingsAndNaN (const juce::File& outDir)
+{
+    std::cout << "Recordings and NaN" << std::endl;
+    using S = slicer::SampleRecorder;
+    const auto dir = outDir.getChildFile ("rate-test");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    {
+        // stopped while it starts by itself: it must stay stopped
+        S r;
+        r.prepare (48000.0, 256);
+        r.source = (int) slicer::RecSource::Output;
+        r.thresholdDb = -20.0f;
+        std::atomic<bool> done { false };
+        std::atomic<int> blocks { 0 };
+        std::thread audio ([&]
+        {
+            const std::vector<float> x (256, 0.5f);
+            while (! done) { r.process (x.data(), x.data(), 256); ++blocks; }
+        });
+        int stuck = 0;
+        juce::Random rnd (1);
+        for (int i = 0; i < 1500; ++i)
+        {
+            juce::String e;
+            r.start (dir.getChildFile ("race.wav"), e);
+            for (int k = rnd.nextInt (400); --k >= 0;) std::atomic_signal_fence (std::memory_order_seq_cst);
+            r.stop();
+            const int b0 = blocks;
+            while (blocks < b0 + 2) juce::Thread::yield();
+            stuck += r.getState() != S::State::Idle ? 1 : 0;
+        }
+        done = true;
+        audio.join();
+        check (stuck == 0, "sampling stopped while it starts by itself stays stopped (" + juce::String (stuck) + " of 1500 did not)");
+    }
+
+    const auto loud = dir.getChildFile ("loud.wav");
+    writeLoudWav (loud);
+    SlicerAudioProcessor p;
+    p.setPlayConfigDetails (0, 2, 48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+    p.recordDir = dir.getChildFile ("wav");
+    p.recordingsDir = dir.getChildFile ("samples");
+    p.loadSampleFiles ({ loud });
+    waitFor ([&] { return p.getActiveSample() != nullptr && ! p.isLoadingSamples(); });
+    p.setParam ("play", 1.0f);
+    juce::AudioBuffer<float> out;
+    {
+        // the sample rate changes while recording
+        p.setRecSource (slicer::RecSource::Output);
+        p.setRecThresholdDb (slicer::kRecThresholdOff);
+        p.startRecording();
+        p.startSampler();
+        render (p, out, 20);
+        p.prepareToPlay (48000.0, 512);
+        p.endRecordingsOfAnotherRate();
+        render (p, out, 20);
+        check (p.isRecording() && p.isSamplerActive(), "prepared again at the same rate: the recordings go on");
+        p.prepareToPlay (44100.0, 512);
+        render (p, out, 20);                  // before anybody is told
+        p.takeNews();
+        const int before = p.getLibrary().size();
+        p.endRecordingsOfAnotherRate();
+        const auto news = p.takeNews();
+        check (! p.isRecording() && ! p.isSamplerActive() && news.error.startsWith ("Sampling and Rec WAV stopped: the sample rate changed. Saved: slicer_"), "the sample rate changes: both end, told in red (" + news.error + ")");
+        waitFor ([&] { return ! p.isLoadingSamples() && p.getLibrary().size() == before + 1; });
+        bool right = p.getLibrary().size() == before + 1;
+        for (const auto& f : { p.getRecordingFile(), p.getLibrary().getLast()->file })
+        {
+            std::unique_ptr<juce::AudioFormatReader> rd (juce::WavAudioFormat().createReaderFor (new juce::FileInputStream (f), true));
+            right = right && rd != nullptr && (int) rd->sampleRate == 48000 && rd->lengthInSamples == 40 * 512;
+        }
+        check (right, "... with only what was played at their rate");
+        p.setRecThresholdDb (-0.5f);
+        p.setParam ("play", 0.0f);
+        render (p, out, 100);
+        p.startSampler();
+        render (p, out, 4);
+        p.prepareToPlay (48000.0, 512);
+        p.endRecordingsOfAnotherRate();
+        check (! p.isSamplerActive() && p.takeNews().error == "Sampling stopped: the sample rate changed.", "... also while it waits for Start at");
+        p.setRecThresholdDb (slicer::kRecThresholdOff);
+    }
+    p.loadSampleFiles ({ loud }, 0, true);
+    waitFor ([&] { return ! p.isLoadingSamples() && p.getLibrary().size() == 1; });
+    p.setParam ("play", 1.0f);
+    auto finite = [&]
+    {
+        render (p, out, 60);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < out.getNumSamples(); ++i)
+                if (! std::isfinite (out.getSample (c, i))) return false;
+        return true;
+    };
+    p.prepareToPlay (0.0, 512);
+    check (finite(), "0 Hz: the output is finite");
+    p.prepareToPlay (48000.0, 512);
+    juce::StringArray bad;
+    for (auto* q : p.getParameters())
+    {
+        if (dynamic_cast<juce::RangedAudioParameter*> (q) == nullptr) continue;
+        const float was = q->getValue();
+        q->setValueNotifyingHost (std::numeric_limits<float>::quiet_NaN());
+        const bool ok = finite() && ! juce::JSON::toString (p.snapshotSession()).containsIgnoreCase ("nan");
+        q->setValueNotifyingHost (was);
+        if (! ok || ! finite() || out.getMagnitude (0, out.getNumSamples()) < 0.01f) bad.add (q->getName (50));
+    }
+    check (bad.isEmpty(), "a host that sends NaN to a parameter: the output is finite, and the sound comes back" + (bad.isEmpty() ? juce::String() : " (" + bad.joinIntoString (", ") + ")"));
+
+    const auto broken = dir.getChildFile ("broken.wav");
+    {
+        juce::AudioBuffer<float> b (1, 24000);
+        for (int i = 0; i < 24000; ++i) b.setSample (0, i, i % 100 == 0 ? std::numeric_limits<float>::infinity() : i % 100 == 1 ? std::numeric_limits<float>::quiet_NaN() : (i / 50) % 2 == 0 ? 1.0e30f : -1.0e30f);
+        std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (broken);
+        auto w = juce::WavAudioFormat().createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (1).withBitsPerSample (32)
+                                                                 .withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint));
+        w->writeFromAudioSampleBuffer (b, 0, 24000);
+    }
+    p.loadSampleFiles ({ broken });
+    waitFor ([&] { return ! p.isLoadingSamples() && p.getLibrary().size() == 2 && p.getActiveIndex() == 1; });
+    const bool ok = p.getActiveIndex() == 1 && finite();
+    p.activateSample (0);
+    render (p, out, 4000);
+    check (ok && finite() && out.getMagnitude (0, out.getNumSamples()) > 0.01f, "a broken file with NaN, infinite and huge values: the output is finite, and then a normal one sounds");
+    dir.deleteRecursively();
+}
+
 /** The Grey node's detune: a tone from the first layer to the last, and the sessions of before. */
 static void testDetune()
 {
@@ -946,10 +1139,13 @@ int main (int argc, char** argv)
     const juce::File outDir = argc > 1 ? juce::File (argv[1]) : juce::File::getCurrentWorkingDirectory();
     outDir.createDirectory();
 
+    SlicerAudioProcessor::startWithSound = false;   // on only in testSoundInside
     std::cout << "State of v0.4.1" << std::endl;
     testOldState (outDir);
     testLimiterAndEditor (outDir);
     testDetune();
+    testRecordingsAndNaN (outDir);
+    testSoundInside (outDir);
 
     auto proc = std::make_unique<SlicerAudioProcessor>();
     proc->prepareToPlay (48000.0, 512);
@@ -1848,6 +2044,24 @@ int main (int argc, char** argv)
             const bool stillFull = field->getBounds() == ed->getLocalBounds();
             ed->keyPressed (esc);
             check (stillFull && field->getBounds() == normal && visible() == controls, "Esc closes Help first, then leaves full screen");
+            // Esc then clears the selection, one thing with each press
+            auto& box = proc->boxes[2];
+            const float bx = box.x, by = box.y;
+            box.x = 0.3f;
+            box.y = 0.5f;
+            const float at = 0.3f * (float) field->getWidth();
+            field->mouseDown (mouseAt (*field, at, at));
+            const int whileDown = field->getNumSelected();
+            ed->keyPressed (esc);
+            const bool kept = field->getNumSelected() == whileDown && ! field->isInteracting();
+            field->mouseUp (mouseAt (*field, at, at));
+            ed->keyPressed (v);
+            ed->keyPressed (esc);
+            const bool keptToo = field->getNumSelected() == whileDown && field->getBounds() == normal;
+            const bool cleared = ed->keyPressed (esc) && field->getNumSelected() == 0;
+            check (whileDown == 1 && kept && keptToo && cleared && ! ed->keyPressed (esc), "Esc cancels the drag, then leaves full screen, then clears the selection, then nothing");
+            box.x = bx;
+            box.y = by;
             check (wasPlaying && proc->isPlaying(), "Esc does not stop the sound");
             ed->keyPressed (f11);
             const bool in = field->getBounds() == ed->getLocalBounds();
@@ -1899,7 +2113,7 @@ int main (int argc, char** argv)
         std::unique_ptr<juce::AudioProcessorEditor> win;
 
         std::atomic<bool> done { false };
-        std::atomic<int> badStates { 0 };
+        std::atomic<int> badStates { 0 }, oldStates { 0 };
         std::thread host ([&]
         {
             juce::AudioBuffer<float> b (2, 256);
@@ -1949,6 +2163,9 @@ int main (int argc, char** argv)
                 juce::MemoryBlock back;
                 proc->getStateInformation (back);
                 if (back.getSize() < 100) ++badStates;
+                // what comes back is what was just given, also while it is still being applied
+                if (auto xml = juce::AudioProcessor::getXmlFromBinary (back.getData(), (int) back.getSize()))
+                    if ((int) juce::JSON::parse (xml->getStringAttribute ("session"))["layerCount"] != (i % 2 == 0 ? 8 : 3)) ++oldStates;
                 juce::Thread::sleep (1);
             }
             proc->postStatus ("Session \"drums\" loaded. Missing: kick.wav.", true);
@@ -1969,6 +2186,7 @@ int main (int argc, char** argv)
         std::cout << "Host thread" << std::endl;
         check (done.load(), "300 set/get state calls from a host thread while the editor runs");
         check (badStates == 0, "the state always comes back");
+        check (oldStates == 0, "... and it is always the last one given (" + juce::String (oldStates.load()) + " of 300 were old)");
         check ((int) proc->getParam ("layers") == 3, "the last state set wins");
         ixi::Toast* toast = nullptr;
         for (auto* c : win->getChildren())
