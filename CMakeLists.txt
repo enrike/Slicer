@@ -68,7 +68,7 @@ target_sources(Slicer PRIVATE
     Source/SampleRecorder.cpp
     Source/X11FullScreen.cpp)
 
-juce_add_binary_data(SlicerAssets SOURCES Resources/ixi_logo.png
+juce_add_binary_data(SlicerAssets SOURCES Resources/ixi_logo.png Resources/snake.flac
     "presets/1 Calm.json" "presets/2 Rhythm.json" "presets/3 Melody.json" "presets/4 Extreme.json")
 
 target_compile_definitions(Slicer PUBLIC

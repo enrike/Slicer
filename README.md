@@ -132,6 +132,8 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 * Choosing the session that is already selected in the list reloads it (handy to go back to it after changing
   things). Suggested file names start with `slicer-`, and sessions whose `"app"` is another app (e.g. Lauki) are
   refused, so the two apps' sessions do not get mixed up.
+* The first time it opens, the library has a sound that is inside the app (`snake`, `builtin:snake` in the sessions; an older version
+  says that it is missing). Deleted, it does not come back.
 * Four presets come in the list (1 Calm, 2 Rhythm, 3 Melody, 4 Extreme; files in `presets/`). They play the sample you have
   loaded and leave your samples, region and background image as they are.
 * "Import" adds the .json sessions you select (one or several) to the list.

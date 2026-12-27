@@ -532,6 +532,70 @@ static void testLimiterAndEditor (const juce::File& outDir)
     loud.deleteFile();
 }
 
+/** The sound inside the app (ixi-juce-guide §4). */
+static void testSoundInside (const juce::File& outDir)
+{
+    std::cout << "Sound inside" << std::endl;
+    using P = SlicerAudioProcessor;
+    juce::MemoryBlock without, with;
+    P empty;                                      // startWithSound is still false
+    empty.getStateInformation (without);
+
+    P::startWithSound = true;
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    P p;
+    const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+    P::startWithSound = false;
+    p.setPlayConfigDetails (0, 2, 48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+    juce::AudioBuffer<float> out;
+    check (p.getLibrary().size() == 1 && p.getActiveSample() != nullptr && p.getActiveSample()->name == "snake" && std::abs (p.getActiveSample()->getDurationSeconds() - 12.83) < 0.01,
+           "the first start has it (made in " + juce::String (ms, 0) + " ms)");
+    check (! p.isPlaying() && render (p, out, 20) <= 0.0f, "... stopped");
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        auto f = outDir.getChildFile ("first-start.png");
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f), os);
+    }
+    p.setParam ("play", 1.0f);
+    p.takeLimiterDb();
+    const float peak = render (p, out, 20 * 48000 / 512);
+    check (peak > 0.05f && peak < 0.9f && p.takeLimiterDb() > -0.1f, "the first Play sounds at a moderate level (peak " + juce::String (juce::Decibels::gainToDecibels (peak), 1) + " dBFS, RMS " + juce::String (juce::Decibels::gainToDecibels (out.getRMSLevel (0, 0, out.getNumSamples())), 1) + ")");
+
+    const auto session = p.snapshotSession();
+    check (session["samples"][0]["path"].toString() == "builtin:snake" && session["samples"][0]["name"].toString() == "snake", "the session writes it as built in");
+    p.getStateInformation (with);
+    P q;
+    q.setStateInformation (with.getData(), (int) with.getSize());
+    waitFor ([&] { return ! q.isLoadingSamples() && q.getActiveSample() != nullptr; });
+    check (q.getLibrary().size() == 1 && q.getActiveSample() != nullptr && q.getActiveSample()->name == "snake" && q.lastMissingSamples.isEmpty(), "a state brings it back");
+
+    const auto wav = writeTestWav (outDir);
+    p.loadSampleFiles ({ wav });
+    waitFor ([&] { return ! p.isLoadingSamples() && p.getLibrary().size() == 2; });
+    P r;
+    r.applySession (p.snapshotSession());
+    waitFor ([&] { return ! r.isLoadingSamples() && r.getLibrary().size() == 2; });
+    check (r.getLibrary().size() == 2 && r.getLibrary()[0]->name == "snake" && r.getActiveIndex() == 1, "... also together with other samples");
+
+    p.removeSample (0);
+    p.getStateInformation (without);
+    for (const bool old : { false, true })
+    {
+        P::startWithSound = true;
+        P s;
+        P::startWithSound = false;
+        if (old) { p.clearLibrary(); p.getStateInformation (without); }
+        s.setStateInformation (without.getData(), (int) without.getSize());
+        waitFor ([&] { return ! s.isLoadingSamples(); });
+        bool has = false;
+        for (auto* x : s.getLibrary()) has = has || x->name == "snake";
+        check (! has && s.getLibrary().size() == (old ? 0 : 1), old ? "nor a state without samples" : "deleted, a saved state does not get it back");
+    }
+}
+
 /** Guide rows 27, 29 and 32, and what may put a NaN in the engine (ixi-juce-guide §6, §10). */
 static void testRecordingsAndNaN (const juce::File& outDir)
 {
@@ -1075,11 +1139,13 @@ int main (int argc, char** argv)
     const juce::File outDir = argc > 1 ? juce::File (argv[1]) : juce::File::getCurrentWorkingDirectory();
     outDir.createDirectory();
 
+    SlicerAudioProcessor::startWithSound = false;   // on only in testSoundInside
     std::cout << "State of v0.4.1" << std::endl;
     testOldState (outDir);
     testLimiterAndEditor (outDir);
     testDetune();
     testRecordingsAndNaN (outDir);
+    testSoundInside (outDir);
 
     auto proc = std::make_unique<SlicerAudioProcessor>();
     proc->prepareToPlay (48000.0, 512);

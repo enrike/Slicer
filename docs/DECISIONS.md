@@ -256,6 +256,12 @@ behave the same. Add a line whenever something new is decided.
   never closer than 12 px. Ranges with both ends of the same sign squeeze the range into one half: there the rule
   can fail (e.g. +35..+36 has no room for any number), as the ticks already did.
 
+## A sound inside the app (guide §4; owner, 2026-12-27)
+- `Resources/snake.flac`, chosen by the owner: 12.83 s, stereo, 719 KB, as it came. A new processor has it in the library, stopped, so the
+  first Play sounds. Deleted, or after "new session", it does not come back; a state or a project without it does not get it.
+- In the sessions its path is `builtin:snake` and its name `snake`. The web app ignores it; an older Slicer says that it is missing.
+- In the tests `SlicerAudioProcessor::startWithSound` is false, except in "Sound inside".
+
 ## Presets (Dec 2026)
 The four of the guide (§5 "Presets"), in `presets/`. They bring no samples: they play the user's, so they are made to work with any sound and length.
 - *Calm*: three long loops of different lengths, so that they never line up, a fourth below the sample's pitch and slightly out of tune (0.15 st in all), so

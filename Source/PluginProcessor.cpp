@@ -133,6 +133,7 @@ SlicerAudioProcessor::SlicerAudioProcessor()
     rebuildBoxes (kMaxLayers, nullptr);
     regenerateLayerColours();
     writerThread.startThread();
+    if (startWithSound) addBuiltInSound();
     refreshStateCache();
     startTimer (1000);
 }
@@ -616,6 +617,77 @@ void SlicerAudioProcessor::renderVoices (juce::AudioBuffer<float>& out, const Sa
 
 //==============================================================================
 // Library
+static const char* const kBuiltInName = "snake";            // written in the sessions: never change it after a release
+static const char* const kBuiltInPath = "builtin:snake";
+
+/** The whole file as float; nullptr if `exiting`. May throw std::bad_alloc. */
+static SampleData::Ptr decodeSample (juce::AudioFormatReader& reader, const std::function<bool()>& exiting)
+{
+    SampleData::Ptr sd = new SampleData();
+    const int len = (int) reader.lengthInSamples;
+    const int ch  = reader.numChannels > 1 ? 2 : 1;
+    sd->buffer.setSize (ch, len);
+    constexpr int chunk = 1 << 20;
+    for (int pos = 0; pos < len; pos += chunk)
+    {
+        if (exiting()) return nullptr;
+        reader.read (&sd->buffer, pos, std::min (chunk, len - pos), pos, true, ch > 1);
+    }
+    if (exiting()) return nullptr;
+    for (int c = 0; c < ch; ++c)   // a broken float file may have NaN or infinite values: silence there
+        for (auto *x = sd->buffer.getWritePointer (c), *end = x + len; x != end; ++x)
+            if (! std::isfinite (*x)) *x = 0.0f;
+    sd->sampleRate = reader.sampleRate > 0 ? reader.sampleRate : 44100.0;
+    sd->peaks = buildPeaks (sd->buffer);
+    return sd;
+}
+
+static std::unique_ptr<juce::AudioFormatReader> builtInReader (juce::AudioFormatManager& formats)
+{
+    return std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (
+        std::make_unique<juce::MemoryInputStream> (BinaryData::snake_flac, (size_t) BinaryData::snake_flacSize, false)));
+}
+
+juce::File SlicerAudioProcessor::builtInFile()
+{
+    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("slicer-inside").getChildFile (kBuiltInName);
+}
+
+juce::String SlicerAudioProcessor::samplePath (const SampleData& s) { return isBuiltIn (s.file) ? juce::String (kBuiltInPath) : s.file.getFullPathName(); }
+
+void SlicerAudioProcessor::addBuiltInSound()   // constructor: nothing else runs yet
+{
+    const auto reader = builtInReader (formatManager);
+    if (reader == nullptr) { jassertfalse; return; }
+    auto sd = decodeSample (*reader, [] { return false; });
+    sd->name = kBuiltInName;
+    sd->file = builtInFile();
+    library.add (sd);
+    activeSample = pendingSample = sd;
+    activeIndex = 0;
+    pendingSampleChanged = true;
+}
+
+/** Takes it off without a message and without stopping: for a state that does not have it. */
+void SlicerAudioProcessor::removeBuiltInSound()
+{
+    int at = -1, active = -1;
+    {
+        const juce::ScopedLock sl (libraryLock);
+        for (int i = 0; i < library.size(); ++i) if (isBuiltIn (library[i]->file)) at = i;
+        if (at < 0) return;
+        graveyard.add (library[at]);          // the audio thread may still play it
+        library.remove (at);
+        active = library.isEmpty() ? -1 : juce::jlimit (0, library.size() - 1, activeIndex > at ? activeIndex - 1 : (int) activeIndex);
+        activeIndex = active;
+        activeSample = active >= 0 ? library[active] : nullptr;
+        const juce::SpinLock::ScopedLockType swap (sampleSwapLock);
+        pendingSample = activeSample;
+        pendingSampleChanged = true;
+    }
+    ++libraryVersion;
+}
+
 void SlicerAudioProcessor::loadSampleFiles (const juce::Array<juce::File>& files, int activateIndexAfterLoad, bool replaceLibrary)
 {
     if (files.isEmpty()) return;
@@ -630,8 +702,9 @@ void SlicerAudioProcessor::loadSampleFiles (const juce::Array<juce::File>& files
         for (int fi = 0; fi < files.size() && ! exiting(); ++fi)
         {
             const auto& f = files.getReference (fi);
-            postStatus ("Loading \"" + f.getFileName() + juce::String::fromUTF8 ("\"\xe2\x80\xa6"));
-            std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (f));
+            const auto name = f.getFileName();
+            postStatus ("Loading \"" + name + juce::String::fromUTF8 ("\"\xe2\x80\xa6"));
+            auto reader = isBuiltIn (f) ? builtInReader (formatManager) : std::unique_ptr<juce::AudioFormatReader> (formatManager.createReaderFor (f));
             if (reader == nullptr || reader->lengthInSamples < 2)
             {
                 postStatus ("Could not read \"" + f.getFileName() + "\". Try wav, aiff, flac, mp3 or ogg.", true);
@@ -649,29 +722,19 @@ void SlicerAudioProcessor::loadSampleFiles (const juce::Array<juce::File>& files
                 continue;
             }
 
-            SampleData::Ptr sd = new SampleData();
-            const int len = (int) reader->lengthInSamples;
-            const int ch  = reader->numChannels > 1 ? 2 : 1;
+            SampleData::Ptr sd;
             try
             {
-                sd->buffer.setSize (ch, len);
+                sd = decodeSample (*reader, exiting);
             }
             catch (const std::bad_alloc&)
             {
-                postStatus ("Not enough memory to load \"" + f.getFileName() + "\".", true);
+                postStatus ("Not enough memory to load \"" + name + "\".", true);
                 continue;
             }
-            constexpr int chunk = 1 << 20;
-            for (int pos = 0; pos < len && ! exiting(); pos += chunk)
-                reader->read (&sd->buffer, pos, std::min (chunk, len - pos), pos, true, ch > 1);
-            if (exiting()) break;
-            for (int c = 0; c < sd->buffer.getNumChannels(); ++c)   // a broken float file may have NaN or infinite values: silence there
-                for (auto *x = sd->buffer.getWritePointer (c), *end = x + len; x != end; ++x)
-                    if (! std::isfinite (*x)) *x = 0.0f;
-            sd->sampleRate = fileRate;
-            sd->name = f.getFileName();
+            if (sd == nullptr) break;   // exiting
+            sd->name = name;
             sd->file = f;
-            sd->peaks = buildPeaks (sd->buffer);
 
             if (replaceLibrary)
             {
@@ -1053,7 +1116,7 @@ juce::var SlicerAudioProcessor::snapshotSession() const
     for (auto* sd : getLibrary())
     {
         var o = obj();
-        set (o, "path", sd->file.getFullPathName());
+        set (o, "path", samplePath (*sd));
         set (o, "name", sd->file.getFileName());
         samples.add (o);
     }
@@ -1194,8 +1257,21 @@ void SlicerAudioProcessor::applySessionImage (const juce::var& o, const juce::Fi
 
 void SlicerAudioProcessor::applySessionSamples (const juce::var& o, const juce::File& sessionFile)
 {
+    // as ixi::SessionStore::resolveSamples, with the sound inside the app
     int activate = -1;
-    const auto files = ixi::SessionStore::resolveSamples (o, sessionFile, lastMissingSamples, activate);
+    juce::Array<juce::File> files;
+    lastMissingSamples.clear();
+    const auto list = o["samples"];   // keep the var alive while iterating
+    if (const auto* arr = list.getArray())
+        for (int i = 0; i < arr->size(); ++i)
+        {
+            juce::String name;
+            const auto f = (*arr)[i]["path"].toString() == kBuiltInPath ? builtInFile() : ixi::SessionStore::resolveFile ((*arr)[i], sessionFile, name);
+            if (f == juce::File()) { if (name.isNotEmpty()) lastMissingSamples.add (name); continue; }
+            if (i == (int) o.getProperty ("activeSample", 0)) activate = files.size();
+            files.add (f);
+        }
+    if (activate < 0) activate = 0;
     if (files.isEmpty())
         return;                                   // e.g. web sessions: keep the current samples
 
@@ -1413,7 +1489,7 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
     // version 1 keys, so older builds still find their samples
     juce::StringArray paths;
     for (auto* s : getLibrary())
-        paths.add (s->file.getFullPathName());
+        paths.add (samplePath (*s));
     state.setProperty ("samples", paths.joinIntoString ("\n"), nullptr);
     state.setProperty ("activeSample", getActiveIndex(), nullptr);
     // SAMPLING card settings: plugin state only, not sessions (same as Lauki)
@@ -1480,6 +1556,13 @@ void SlicerAudioProcessor::readState (const void* data, int sizeInBytes)
         }
         session.getDynamicObject()->setProperty ("samples", list);
         session.getDynamicObject()->setProperty ("activeSample", (int) state.getProperty ("activeSample", 0));
+    }
+    {
+        // the sound inside the app is only for the first start: a state without it (deleted, or older) does not get it
+        bool has = false;
+        const auto list = session["samples"];
+        if (const auto* arr = list.getArray()) for (const auto& e : *arr) has = has || e["path"].toString() == kBuiltInPath;
+        if (! has) removeBuiltInSound();
     }
     applySession (session);
 

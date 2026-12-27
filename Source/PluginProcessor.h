@@ -174,6 +174,11 @@ public:
         no sample left it stops, like clearLibrary(). */
     void removeSample (int libraryIndex);
     juce::ReferenceCountedArray<SampleData> getLibrary() const;
+    // The sound inside the app (ixi-juce-guide §4): in the library of a new processor, so that the first Play sounds. In the sessions
+    // its path is "builtin:snake". Deleted, it does not come back by itself, and a state without it does not get it.
+    static bool isBuiltIn (const juce::File& f)         { return f == builtInFile(); }
+    static juce::String samplePath (const SampleData&);  // what the sessions write
+    static inline bool startWithSound = true;           // tests: false = a new processor has no sample
     int getActiveIndex() const;
     SampleData::Ptr getActiveSample() const;
     std::atomic<int> libraryVersion { 0 };
@@ -275,6 +280,9 @@ private:
     void forgetPendingState (juce::uint32 applied);     // only after refreshStateCache()
 
     void rebuildBoxes (int count, const juce::Array<juce::var>* custom);
+    static juce::File builtInFile();                    // stands for it in the lists of files; never on the disk
+    void addBuiltInSound();
+    void removeBuiltInSound();
     void applySessionSamples (const juce::var& session, const juce::File& sessionFile);
     void applySessionImage (const juce::var& session, const juce::File& sessionFile);
     void requestRestart()                               { restartRequested.store (true); }
