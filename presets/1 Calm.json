@@ -39,8 +39,8 @@
    "vy": 0.6
   },
   {
-   "x": 0.9917,
-   "y": 0.9833,
+   "x": 0.50625,
+   "y": 0.708333,
    "vx": 0.6,
    "vy": -0.5
   }
@@ -75,7 +75,7 @@
  "masterDb": -3,
  "bgColor": "#e5e7eb",
  "snapGrid": false,
- "pitchGrid": "scale",
+ "pitchGrid": "off",
  "scale": "minpenta",
  "guides": true
 }

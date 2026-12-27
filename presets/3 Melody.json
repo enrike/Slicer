@@ -60,8 +60,8 @@
    "vy": 0.6
   },
   {
-   "x": 0.9167,
-   "y": 1.0,
+   "x": 0.533333,
+   "y": 0.404167,
    "vx": 0.6,
    "vy": -0.5
   }
@@ -97,6 +97,6 @@
  "bgColor": "#e5e7eb",
  "snapGrid": false,
  "pitchGrid": "scale",
- "scale": "penta",
+ "scale": "minor",
  "guides": true
 }

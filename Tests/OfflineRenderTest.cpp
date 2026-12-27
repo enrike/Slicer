@@ -532,6 +532,44 @@ static void testLimiterAndEditor (const juce::File& outDir)
     loud.deleteFile();
 }
 
+/** The Grey node's detune: a tone from the first layer to the last, and the sessions of before. */
+static void testDetune()
+{
+    std::cout << "Detune" << std::endl;
+    SlicerAudioProcessor p;
+    p.setParam ("pitchGrid", 0.0f);
+    p.setParam ("node2y", 0.5f);
+    auto last = [&] { return slicer::layerSemitones (p.getModelParams(), p.getLayerCount() - 1); };
+    bool tone = true;
+    for (int n = 2; n <= 8; ++n)
+    {
+        p.setParam ("layers", (float) n);
+        p.setParam ("node2x", 1.0f);
+        tone = tone && std::abs (last() - 2.0) < 1.0e-5;
+        p.setParam ("node2x", 0.0f);
+        tone = tone && std::abs (last() + 2.0) < 1.0e-5;
+    }
+    check (tone, "at the edges, the last layer is a tone over or under the first, with 2 to 8 layers");
+    p.setParam ("layers", 1.0f);
+    check (std::abs (last()) < 1.0e-9, "... and with one layer nothing changes");
+
+    p.setParam ("layers", 5.0f);
+    p.setParam ("node2x", 0.8f);
+    const auto saved = juce::JSON::parse (juce::JSON::toString (p.snapshotSession()));
+    p.setParam ("node2x", 0.1f);
+    p.applySession (saved);
+    check (std::abs (p.getParam ("node2x") - 0.8f) < 1.0e-5f, "a session brings its detune back");
+    auto old = [&] (double stepSt)     // as v0.4.1 and the web app save it: 12 st per layer across the field
+    {
+        auto s = juce::JSON::parse (juce::JSON::toString (saved));
+        s["nodes"][2].getDynamicObject()->setProperty ("x", 0.5 + stepSt / 12.0);
+        p.applySession (s);
+        return last();
+    };
+    check (std::abs (old (0.3) - 1.2) < 1.0e-5, "an old session with 0.3 st per layer sounds the same");
+    check (std::abs (old (-6.0) + 2.0) < 1.0e-5, "... and one with 6 st per layer opens with a tone in all");
+}
+
 /** The four presets (ixi-juce-guide §5). */
 static void testPresets (const juce::File& outDir)
 {
@@ -590,12 +628,12 @@ static void testPresets (const juce::File& outDir)
         {
             const auto mp = p.getModelParams();
             bool inTime = true;
-            const double beat = computeSlice (mp, 4).L / getRate (mp, 4);
+            const double beat = computeSlice (mp, 0).L / getRate (mp, 0);
             juce::StringArray beats;
             for (int i = 0; i < p.getLayerCount(); ++i)
             {
-                const double n = computeSlice (mp, i).L / getRate (mp, i) / beat * 3.0;
-                beats.add (juce::String (n / 3.0, 2));
+                const double n = computeSlice (mp, i).L / getRate (mp, i) / beat;
+                beats.add (juce::String (n, 2));
                 inTime = inTime && std::abs (n - std::round (n)) < 0.02;
             }
             check (inTime, "2 Rhythm: the loops keep in time (" + beats.joinIntoString (", ") + ")");
@@ -911,6 +949,7 @@ int main (int argc, char** argv)
     std::cout << "State of v0.4.1" << std::endl;
     testOldState (outDir);
     testLimiterAndEditor (outDir);
+    testDetune();
 
     auto proc = std::make_unique<SlicerAudioProcessor>();
     proc->prepareToPlay (48000.0, 512);
@@ -1016,7 +1055,8 @@ int main (int argc, char** argv)
 
         // Pitch grids
         mp.pitchB = -12; mp.pitchT = 12;
-        mp.nodes[2] = { 0.5f + 1.5f / 12.0f, (float) slicer::semitonesToNormY (mp, 2.0) };   // base +2 st, spread +1.5 st
+        mp.nodes[2] = { 0.875f, (float) slicer::semitonesToNormY (mp, 2.0) };   // base +2 st, spread +1.5 st
+        mp.layers = 2;
         mp.grid = slicer::PitchGrid::Off;
         check (std::abs (slicer::layerSemitones (mp, 1) - 3.5) < 1e-6, "grid off: layer 1 = base + spread (3.5 st)");
         mp.grid = slicer::PitchGrid::Scale; mp.scale = 1;   // Major

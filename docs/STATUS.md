@@ -67,7 +67,8 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 - **Merged in PR #46** (2026-12-25; the owner tried the build: "todo ok"): the common session code, errors in red, the four presets, round thumbs in Pitch
   Range, sliders pixel by pixel, the seven more scales, the guide's look, Region and `FoldHead`.
 - **Background image with the guide's `BackImage.h`**: merged in PR #47, tried by the owner.
-- **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale.
+- **Smaller detune** (owner, 2026-12-27): done in `common-batch-1`, with the four presets made again; not tried by the owner yet. See DECISIONS "Pitch grid".
+- **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale, and that of the Grey node's X gives a smaller detune.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released

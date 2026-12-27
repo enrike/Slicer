@@ -46,12 +46,12 @@ inline std::array<Node, 3> nodes (const slicer::ModelParams& mp, bool reverse)
     const double lenShift = (n1.y - 0.5) * 50.0;
     const double baseSt = slicer::baseSemitones (mp);
     const double rate = std::pow (2.0, baseSt / 12.0) * (reverse ? -1.0 : 1.0);
-    const double spread = slicer::spreadStepSemitones (mp);
+    const double spread = slicer::spreadSemitones (mp);   // from the first layer to the last
 
     return { Node { "Start",  juce::String (juce::roundToInt (startPct)) + "% (" + ui::u8 (IXI_DELTA " ") + formatSigned (startShift, 1, "%") + ")" },
              Node { "Length", juce::String (juce::roundToInt (lenPct)) + "% (" + ui::u8 (IXI_DELTA " ") + formatSigned (lenShift, 1, "%") + ")" },
              Node { "Pitch",  formatSigned (baseSt, 1, " st") + " (" + juce::String (rate, 2) + ui::u8 ("x " IXI_MIDDOT " " IXI_DELTA " ")
-                                  + formatSigned (spread, 1, " st") + ")" } };
+                                  + formatSigned (spread, 2, " st") + ")" } };
 }
 
 inline const juce::Colour nodeColours[3] = { juce::Colours::white, juce::Colours::black, juce::Colour (0xff787b86) };

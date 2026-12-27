@@ -274,6 +274,7 @@ ModelParams SlicerAudioProcessor::getModelParams() const
     mp.micro     = micro.load();
     mp.grid      = (PitchGrid) clampv ((int) std::round (raw.pitchGrid->load()), 0, 3);
     mp.scale     = clampv ((int) std::round (raw.scale->load()), 0, kNumScales - 1);
+    mp.layers    = getLayerCount();
     return mp;
 }
 
@@ -1004,7 +1005,7 @@ juce::var SlicerAudioProcessor::snapshotSession() const
     for (int i = 0; i < 3; ++i)
     {
         var o = obj();
-        set (o, "x", getParam (nodeXId (i))); set (o, "y", getParam (nodeYId (i)));
+        set (o, "x", i == 2 ? greyXToSession (getModelParams()) : (double) getParam (nodeXId (i))); set (o, "y", getParam (nodeYId (i)));
         set (o, "vx", nodeVel[i][0]); set (o, "vy", nodeVel[i][1]);
         nodes.add (o);
         var l = obj();
@@ -1089,7 +1090,7 @@ bool SlicerAudioProcessor::applySession (const juce::var& o, const juce::File& s
         for (int i = 0; i < std::min (3, nodes->size()); ++i)
         {
             const auto& n = (*nodes)[i];
-            if (isNumber (n["x"])) setParam (nodeXId (i), (float) clampv ((double) n["x"], 0.0, 1.0));
+            if (isNumber (n["x"])) setParam (nodeXId (i), (float) (i == 2 ? greyXFromSession ((double) n["x"], count) : clampv ((double) n["x"], 0.0, 1.0)));
             if (isNumber (n["y"])) setParam (nodeYId (i), (float) clampv ((double) n["y"], 0.0, 1.0));
             if (isNumber (n["vx"])) nodeVel[i][0] = (float) (double) n["vx"];
             if (isNumber (n["vy"])) nodeVel[i][1] = (float) (double) n["vy"];

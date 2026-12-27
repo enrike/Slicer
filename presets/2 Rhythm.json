@@ -42,19 +42,19 @@
  "nodes": [
   {
    "x": 0.0,
-   "y": 0.875,
+   "y": 0.84,
    "vx": 0.5,
    "vy": 0.4
   },
   {
-   "x": 0.1162,
-   "y": 0.5,
+   "x": 0.05303,
+   "y": 0.625,
    "vx": -0.4,
    "vy": 0.6
   },
   {
-   "x": 0.98,
-   "y": 1.0,
+   "x": 0.5,
+   "y": 0.5,
    "vx": 0.6,
    "vy": -0.5
   }
@@ -89,7 +89,7 @@
  "masterDb": -3,
  "bgColor": "#e5e7eb",
  "snapGrid": false,
- "pitchGrid": "harmonic",
+ "pitchGrid": "off",
  "scale": "minpenta",
  "guides": true
 }

@@ -61,7 +61,7 @@ std::vector<Block> helpBlocks()
     auto U = [] (const char* s) { return u8 (s); };
     return {
         { Kind::h3, "The idea" },
-        { Kind::p, U ("**Slicer** slices an audio sample across **1 to 8 horizontal layers** on a 2D control field. Each layer has a coloured **box**: **left \xe2\x86\x94 right** sets its stereo pan and **up \xe2\x86\x95 down** its volume (louder at the top). Three **control nodes** shape the slices of all layers: **White** = start, **Black** = length, **Grey** = pitch (vertical) and pitch spread between layers (horizontal), with 0 st / 1.00x at the centre.") },
+        { Kind::p, U ("**Slicer** slices an audio sample across **1 to 8 horizontal layers** on a 2D control field. Each layer has a coloured **box**: **left \xe2\x86\x94 right** sets its stereo pan and **up \xe2\x86\x95 down** its volume (louder at the top). Three **control nodes** shape the slices of all layers: **White** = start, **Black** = length, **Grey** = pitch (vertical) and detune (horizontal): how much the pitch changes from the first layer to the last, a tone (2 st) at the most. At the centre, 0 st / 1.00x and no detune.") },
         { Kind::h3, "Get started" },
         { Kind::li, "**Load Sample(s)** (wav, aiff, flac, ogg, mp3) or drag and drop audio files onto the window, then click **Play** (or press Space)." },
         { Kind::li, "Drag the coloured **layer boxes**. **Shift**-click adds/removes boxes from the selection; drag on empty space to box-select (with Shift to add) and move several layers together." },

@@ -19,7 +19,7 @@ LV2 / AU plugin inside a DAW, on Windows, macOS and Linux.
   changing on its own.
 - **Control nodes.** Three nodes shape the slices of all the layers at once, through their position
   relative to each box: **White** sets where each slice starts, **Black** how long it is, and **Grey** the
-  pitch (vertically) and how much it spreads between layers (horizontally).
+  pitch (vertically) and a detune between the first layer and the last (horizontally, 2 semitones at the most).
 - **Scramble** throws the nodes, the boxes or everything to random places; the X / Y locks keep chosen
   axes still. Layers can be muted with a right-click (or double-click) or the keys 1-8.
 - **Region, Reverse, Invert Pan** limit the slices to part of the sample, play them backwards or swap the

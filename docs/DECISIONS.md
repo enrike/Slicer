@@ -219,6 +219,11 @@ behave the same. Add a line whenever something new is decided.
 - "Grid" selector (replaces "Snap to Grid"): Off / Cents / Scale / Harmonic, plus a Scale selector
   with SonicPen's scales (same ids, names and steps; its "Free" is Grid Off). Only the Grey node
   snaps; the boxes (layer volume) never do.
+- **Detune** (Grey node, horizontal; owner, 2026-12-27): at most a tone (2 st) **from the first layer to the last**, shared out among the layers
+  (`slicer::kMaxSpread`). Before, and in the web app, up to 6 st from each layer to the next: 42 st with 8 layers. The readout shows the whole of it,
+  with two decimals. Sessions keep the x of the node in the old units (12 st per layer across the field): those of before with a tone or less
+  sound the same, wider ones open with a tone. **Automation of `Grey X` recorded in a DAW gives a smaller detune**: say it in the Release notes.
+  With the Scale and Harmonic grids a detune smaller than the distance to the next note is not heard.
 - Scale: the root is the sample's own pitch (0 st). Every layer's pitch (base + i x spread) is
   quantised to the nearest scale note, so all layers always play in the scale.
 - Harmonic: as SonicPen's "Harmonic series of the lowest note": harmonics h1, h2, h3... of the
@@ -230,7 +235,7 @@ behave the same. Add a line whenever something new is decided.
   code is the guide's `PitchGrid.h`, copied. Pelog has its real tuning (0, 120, 270, 670, 785 cents): its lines, the Grey node and the layers fall
   between semitones. Sessions and states keep the scale by its id or number, so they open the same; **`Scale` automation recorded in a DAW
   may change scale** (the host keeps it as 0..1): say it in the Release notes.
-- With Scale, a wide spread takes the layers past the Pitch Range, as always here; the guide keeps quantised pitches inside it. Not changed, because the
+- With Scale, a spread takes the layers past the Pitch Range, as always here; the guide keeps quantised pitches inside it. Not changed, because the
   sessions already made would sound different.
 - **Pitch numbers** (shared rule from SpinDrum, owner, 2026-12-22; ixi-juce-guide §3): at least 3 numbered
   references are always in view, whatever the Pitch Range. The step is the widest of 12, 6, 3, 1 or 0.5 st that
@@ -244,10 +249,11 @@ behave the same. Add a line whenever something new is decided.
 
 ## Presets (Dec 2026)
 The four of the guide (§5 "Presets"), in `presets/`. They bring no samples: they play the user's, so they are made to work with any sound and length.
-- *Calm*: three long loops of different lengths, so that they never line up, on the sample's pitch, a fourth and an octave below (minor pentatonic); the boxes
-  drift slowly. *Rhythm*: five equal slices of an eighth of the region on harmonics 1, 1, 2, 3, 4 of the lowest pitch, so the loops last 4, 4, 2, 4/3 and 1
-  times the same and keep in time. *Melody*: nearly the same slice on six notes of the major pentatonic; the boxes go up and down and the notes take turns.
-  *Extreme*: eight short grains over 3.5 octaves, backwards, no grid, the boxes at full speed with WARP.
+- *Calm*: three long loops of different lengths, so that they never line up, a fourth below the sample's pitch and slightly out of tune (0.15 st in all), so
+  that they beat slowly; the boxes drift slowly. *Rhythm*: five slices of 1, 2, 3, 4 and 5 sixteenths of the region at the same pitch, so the loops keep in
+  time. *Melody*: nearly the same slice on three neighbouring notes of the minor scale (2, 3 and 5 st); the boxes go up and down and the notes take turns.
+  *Extreme*: eight short grains an octave below, spread over a tone, backwards, no grid, the boxes at full speed with WARP.
+- Made again on 2026-12-27 for the smaller detune (see "Pitch grid"): before they used up to 6 st per layer.
 - A session without `samples` and without `image` leaves the image as it is. The presets have no `clip` either: the **region** belongs to the user's sample.
 - With the loudest sample that can be (a chord of saws at 0 dBFS), 40 s of each peak from -9.5 to -2.8 dBFS (in SlicerTest). They bring their master Vol, like
   any session: -3 dB, Extreme -8 dB.
