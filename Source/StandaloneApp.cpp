@@ -21,7 +21,7 @@
 // The standalone application. It is JUCE's StandaloneFilterApp with one change: the
 // window's "Options" menu only offers the audio/MIDI settings. Saving, loading and
 // resetting the state is done with the Session section of the panel instead. On Linux it
-// switches once to JACK if a server answers (flag jackChecked; see the ixi-juce-guide, §4).
+// uses JACK if a server answers, with the system's sound card until the user chooses one (standalone/SystemSoundCard.h).
 // (Enabled by JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1 in CMakeLists.txt.)
 
 #include <JuceHeader.h>
@@ -29,6 +29,7 @@
 #if JucePlugin_Build_Standalone && JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP
 
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#include "standalone/SystemSoundCard.h"
 
 namespace
 {
@@ -133,45 +134,19 @@ private:
         const juce::Array<juce::StandalonePluginHolder::PluginInOuts> channelConfig;
        #endif
         auto* settings = appProperties.getUserSettings();
-        const bool jackChecked = settings->getBoolValue ("jackChecked", false);
         auto holder = std::make_unique<juce::StandalonePluginHolder> (settings, false, juce::String{},
                                                                       nullptr, channelConfig, false);
        #if JUCE_LINUX && JUCE_JACK
-        // Once on Linux (also over a setup saved by an older version): if a JACK server answers (jackd, or
-        // PipeWire's pipewire-jack), use it, so the app is one client in qpwgraph / Helvum / Carla. Otherwise
-        // ALSA as before; a device chosen later in Audio/MIDI Settings is saved and always wins.
-        if (! jackChecked)
-        {
-            preferJack (holder->deviceManager);
-            holder->saveAudioDeviceState();   // keep the switch even if this run does not quit cleanly
-            settings->setValue ("jackChecked", true);
-            settings->saveIfNeeded();
-        }
-       #else
-        juce::ignoreUnused (jackChecked);
+        // The default card and microphone of the system, until the user chooses. The inputs the app declares: opened without a
+        // microphone, JUCE has already set the processor to none and the microphone would never come back.
+        const auto* inputBus = holder->processor->getBus (true, 0);
+        ixi::useSystemSoundCard (holder->deviceManager, *settings, inputBus != nullptr ? inputBus->getDefaultLayout().size() : 0);
        #endif
         // The input only feeds the Sampling recorder and never reaches the output (no feedback loop),
         // so it stays open (JUCE mutes it by default).
         holder->getMuteInputValue().setValue (false);
         return holder;
     }
-
-   #if JUCE_LINUX && JUCE_JACK
-    static void preferJack (juce::AudioDeviceManager& dm)
-    {
-        for (auto* type : dm.getAvailableDeviceTypes())
-        {
-            if (type->getTypeName() != "JACK") continue;
-            type->scanForDevices();   // never starts a server
-            if (type->getDeviceNames (false).isEmpty()) return;
-            dm.setCurrentAudioDeviceType ("JACK", true);
-            auto setup = dm.getAudioDeviceSetup();
-            setup.useDefaultInputChannels = setup.useDefaultOutputChannels = true;
-            dm.setAudioDeviceSetup (setup, true);
-            return;
-        }
-    }
-   #endif
 
     juce::ApplicationProperties appProperties;
     std::unique_ptr<SlicerStandaloneWindow> mainWindow;

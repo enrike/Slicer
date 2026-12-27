@@ -124,6 +124,7 @@ SlicerAudioProcessor::SlicerAudioProcessor()
     raw.boxSpeed  = apvts.getRawParameterValue ("boxSpeed");
     raw.masterDb  = apvts.getRawParameterValue ("masterDb");
     raw.invertPan = apvts.getRawParameterValue ("invertPan");
+    raw.limiter   = apvts.getRawParameterValue ("limiter");
     apvts.addParameterListener ("layers", this);
 
     juce::Random r;
@@ -224,6 +225,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SlicerAudioProcessor::create
     for (int i = 0; i < kMaxLayers; ++i)
         layout.add (std::make_unique<AudioParameterBool> (pid (muteId (i)), "Mute Layer " + String (i), false));
 
+    layout.add (std::make_unique<AudioParameterBool> (pid ("limiter"), "Limiter", true));   // the last one: the others keep their place
     return layout;
 }
 
@@ -272,6 +274,7 @@ ModelParams SlicerAudioProcessor::getModelParams() const
     mp.micro     = micro.load();
     mp.grid      = (PitchGrid) clampv ((int) std::round (raw.pitchGrid->load()), 0, 3);
     mp.scale     = clampv ((int) std::round (raw.scale->load()), 0, kNumScales - 1);
+    mp.layers    = getLayerCount();
     return mp;
 }
 
@@ -378,6 +381,8 @@ void SlicerAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
     hostSampleRate = sampleRate > 0 ? sampleRate : 44100.0;
     recorder.prepare (hostSampleRate, samplesPerBlock);
     masterGainSmoothed = dbToGain (getParam ("masterDb"));
+    limiter.prepare (hostSampleRate);
+    setLatencySamples (ixi::Limiter::latency (hostSampleRate));   // the same with the limiter off
     requestRestart();
 }
 
@@ -471,6 +476,9 @@ void SlicerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             for (int ch = 0; ch < numOut; ++ch) outs[ch][s] *= g;
         }
     }
+    limiter.on.store (raw.limiter->load (std::memory_order_relaxed) >= 0.5f, std::memory_order_relaxed);
+    limiter.process (outs[0], outs[1], numSamples);        // before the meters, SAMPLING and Rec WAV
+
     const float pkL = buffer.getMagnitude (0, 0, numSamples);
     atomicMax (peakL, pkL);
     atomicMax (peakR, numOut > 1 ? buffer.getMagnitude (1, 0, numSamples) : pkL);
@@ -997,7 +1005,7 @@ juce::var SlicerAudioProcessor::snapshotSession() const
     for (int i = 0; i < 3; ++i)
     {
         var o = obj();
-        set (o, "x", getParam (nodeXId (i))); set (o, "y", getParam (nodeYId (i)));
+        set (o, "x", i == 2 ? greyXToSession (getModelParams()) : (double) getParam (nodeXId (i))); set (o, "y", getParam (nodeYId (i)));
         set (o, "vx", nodeVel[i][0]); set (o, "vy", nodeVel[i][1]);
         nodes.add (o);
         var l = obj();
@@ -1027,6 +1035,7 @@ juce::var SlicerAudioProcessor::snapshotSession() const
     const float db = getParam ("masterDb");
     set (s, "master", dbToGain (db));
     set (s, "masterDb", db);
+    set (s, "limiter", getParam ("limiter") > 0.5f);              // native-only
     set (s, "bgColor", "#" + ui.background.toDisplayString (false).toLowerCase());
     const auto mpNow = getModelParams();
     static const char* gridIds[] = { "off", "cents", "scale", "harmonic" };
@@ -1081,7 +1090,7 @@ bool SlicerAudioProcessor::applySession (const juce::var& o, const juce::File& s
         for (int i = 0; i < std::min (3, nodes->size()); ++i)
         {
             const auto& n = (*nodes)[i];
-            if (isNumber (n["x"])) setParam (nodeXId (i), (float) clampv ((double) n["x"], 0.0, 1.0));
+            if (isNumber (n["x"])) setParam (nodeXId (i), (float) (i == 2 ? greyXFromSession ((double) n["x"], count) : clampv ((double) n["x"], 0.0, 1.0)));
             if (isNumber (n["y"])) setParam (nodeYId (i), (float) clampv ((double) n["y"], 0.0, 1.0));
             if (isNumber (n["vx"])) nodeVel[i][0] = (float) (double) n["vx"];
             if (isNumber (n["vy"])) nodeVel[i][1] = (float) (double) n["vy"];
@@ -1119,6 +1128,7 @@ bool SlicerAudioProcessor::applySession (const juce::var& o, const juce::File& s
     setBool ("reverse", "reverse");
     setBool ("invertPan", "invertPan");
     setBool ("bounce", "bounce");
+    setParam ("limiter", o["limiter"].isBool() && ! (bool) o["limiter"] ? 0.0f : 1.0f);   // a session without it: on
     {
         static const char* gridIds[] = { "off", "cents", "scale", "harmonic" };
         int grid = -1;

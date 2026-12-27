@@ -14,6 +14,9 @@
     it repaints only on a change) and apply onChange (start, end). onGestureStart / onGestureEnd
     wrap a drag, a double-click and Full (for host parameters' begin / endChangeGesture);
     onReset runs after a double-click or Full (for the toast). Needs IxiUiKit.h.
+
+    When Region needs a selected item and none is: setHint ("Select a pad") shows that text in place of the
+    waveform and the handles, dims the rest and takes no mouse; setHint ({}) is the normal Region again.
 */
 #pragma once
 
@@ -56,6 +59,10 @@ public:
         if (mode != None) return;                       // the drag owns the values
         if (! juce::approximatelyEqual (start, ts) || ! juce::approximatelyEqual (end, te)) { ts = start; te = end; repaint(); }
     }
+    /** A text in place of the waveform and the handles; empty: the waveform. Use RegionSection::setHint. */
+    void setHint (const juce::String& text) { if (hint != text) { hint = text; repaint(); } }
+    const juce::String& getHint() const     { return hint; }
+
     float start() const { return ts; }
     float end() const   { return te; }
 
@@ -76,6 +83,14 @@ public:
     {
         using namespace juce;
         const int w = getWidth(), h = getHeight();
+        if (hint.isNotEmpty())
+        {
+            g.fillAll (slate100);
+            g.setColour (slate300); g.drawRect (getLocalBounds(), 1);
+            g.setColour (Colour (0xff475569)); g.setFont (sans (12.0f));
+            g.drawText (hint, getLocalBounds().reduced (4, 0), Justification::centred);
+            return;
+        }
         const float sc = (float) Component::getApproximateScaleFactorForComponent (this);
         if (! cacheValid || cache.getWidth() != std::max (1, roundToInt ((float) w * sc))
                          || cache.getHeight() != std::max (1, roundToInt ((float) h * sc)))
@@ -182,6 +197,7 @@ private:
     std::vector<float> bars;
     bool hasPeaks = false, cacheValid = false;
     int peaksKey = -1;
+    juce::String hint;
     float ts = 0, te = 1, startTs = 0, startTe = 1;
     juce::Image cache;
 };
@@ -214,6 +230,19 @@ public:
         inLbl.setText ("In " + juce::String (s * seconds, 2) + "s (" + juce::String (juce::roundToInt (s * 100)) + "%)");
         durLbl.setText ("Dur: " + juce::String ((e - s) * seconds, 2) + "s");
         outLbl.setText ("Out " + juce::String (e * seconds, 2) + "s (" + juce::String (juce::roundToInt (e * 100)) + "%)");
+    }
+
+    /** Nothing selected, and Region needs one item: say so ("Select a pad", each app its own word; "No pads" without
+        any). Cheap to call again with the same text. It owns the section's mouse clicks. */
+    void setHint (const juce::String& text)
+    {
+        if (text == editor.getHint()) return;
+        editor.setHint (text);
+        const bool off = text.isNotEmpty();
+        for (juce::Component* c : { (juce::Component*) &title, (juce::Component*) &fullBtn, (juce::Component*) &inLbl,
+                                    (juce::Component*) &durLbl, (juce::Component*) &outLbl })
+            c->setAlpha (off ? 0.45f : 1.0f);
+        setInterceptsMouseClicks (! off, ! off);
     }
 
     void resized() override

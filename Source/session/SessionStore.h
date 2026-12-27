@@ -41,6 +41,8 @@ public:
     std::function<bool (const juce::var&, const juce::File&)> apply;          // apply a session (file = where it came from)
     std::function<bool (const juce::var&)> looksValid;                         // extra checks (required keys), optional
 
+    juce::StringArray olderNames;   // names the app had before: their sessions open too. Set it before addPreset / fromState
+
     // ---- list -------------------------------------------------------------------------
     juce::CriticalSection lock;
     std::map<juce::String, Entry> sessions;   // ordered by file name, as shown in the combo
@@ -87,7 +89,8 @@ public:
     {
         if (! v.isObject()) return false;
         const auto app = v["app"];
-        if (app.isString() && ! app.toString().equalsIgnoreCase (appName)) return false;   // another app's session
+        if (app.isString() && ! app.toString().equalsIgnoreCase (appName) && ! olderNames.contains (app.toString(), true))
+            return false;   // another app's session
         return looksValid == nullptr || looksValid (v);
     }
 

@@ -55,6 +55,7 @@ struct ModelParams
     bool   micro  = true;      // false -> rates are quantised to whole semitones
     PitchGrid grid = PitchGrid::Off;
     int    scale  = kDefaultScale;   // index in kScales
+    int    layers = kMaxLayers;      // the spread is shared out among them
 };
 
 struct Slice { double st, L, uStart, uLen; };
@@ -113,7 +114,7 @@ inline double semitonesToNormY (const ModelParams& p, double st)
 }
 
 /** Nearest note of the scale (it may lie between semitones: Pelog). Unlike the other apps, not kept inside the Pitch Range:
-    with a wide spread the layers have always gone past it. */
+    with a spread the layers have always gone past it. */
 inline double snapToScale (double st, int scale) { return ixi::snapToScale (st, scale, st - 12.0, st + 12.0); }
 
 // The harmonic series of the lowest pitch of the range
@@ -129,14 +130,26 @@ inline double quantisePitch (const ModelParams& p, double st)
     return p.micro ? st : std::round (st);
 }
 
+/** Pitch spread (Grey node, horizontal): a detune, from the first layer to the last one, a tone at the most. The web app and Slicer up to
+    v0.4.1 had up to 6 st from each layer to the next. */
+constexpr double kMaxSpread = 2.0;
+inline double spreadSemitones (const ModelParams& p)     { return (p.nodes[2].x - 0.5) * 2.0 * kMaxSpread; }
+inline double spreadStepSemitones (const ModelParams& p) { return spreadSemitones (p) / std::max (1, p.layers - 1); }
+
+/** Sessions keep the x of the Grey node as they always have, 12 st per layer across the field, so that they sound the same in every version
+    and in the web app. One with a wider spread than kMaxSpread opens with that. */
+inline double greyXToSession (const ModelParams& p) { return 0.5 + spreadStepSemitones (p) / 12.0; }
+inline double greyXFromSession (double x, int layers)
+{
+    return clampv (0.5 + (x - 0.5) * 12.0 * std::max (1, layers - 1) / (2.0 * kMaxSpread), 0.0, 1.0);
+}
+
 inline double layerSemitones (const ModelParams& p, int i)
 {
-    return quantisePitch (p, normYToSemitones (p, p.nodes[2].y) + i * ((p.nodes[2].x - 0.5) * 12.0));
+    return quantisePitch (p, normYToSemitones (p, p.nodes[2].y) + i * spreadStepSemitones (p));
 }
 
 inline double baseSemitones (const ModelParams& p) { return layerSemitones (p, 0); }
-
-inline double spreadStepSemitones (const ModelParams& p) { return (p.nodes[2].x - 0.5) * 12.0; }
 
 inline double getRate (const ModelParams& p, int i = 0) { return std::pow (2.0, layerSemitones (p, i) / 12.0); }
 

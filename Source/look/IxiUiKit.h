@@ -154,8 +154,62 @@ private:
 };
 
 //==============================================================================
-/** Top-bar icons for StyledButton::setIcon (the same in every app): Play, Stop and Hide / Show Panel.
-    The Panel button keeps its text ("Hide Panel" / "Show Panel") next to the icon. */
+/** Pitch Range: two thumbs, and dragging between them moves the whole range up or down with its width unchanged, as the region of a sound
+    (owner, 27 Dec 2026). In place of a juce::Slider with TwoValueHorizontal; the rest is the same (setMinAndMaxValues, onValueChange, onDragStart, onDragEnd). */
+class RangeSlider : public juce::Slider
+{
+public:
+    RangeSlider() : juce::Slider (juce::Slider::TwoValueHorizontal, juce::Slider::NoTextBox) {}
+
+    /** Between the thumbs, and on neither of them. */
+    bool isOverBand (float x)
+    {
+        const auto r = (float) getLookAndFeel().getSliderThumbRadius (*this);
+        return x > getPositionOfValue (getMinValue()) + r && x < getPositionOfValue (getMaxValue()) - r;
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (isEnabled() && isOverBand (e.position.x) ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+        juce::Slider::mouseMove (e);
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (! isEnabled() || ! e.mods.isLeftButtonDown() || ! isOverBand (e.position.x)) { juce::Slider::mouseDown (e); return; }
+        lo0 = getMinValue(); hi0 = getMaxValue();
+        band = std::make_unique<juce::Slider::ScopedDragNotification> (*this);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (band == nullptr) { juce::Slider::mouseDrag (e); return; }
+        const double from = getMinimum(), to = getMaximum(), track = getPositionOfValue (to) - getPositionOfValue (from);
+        if (track <= 0) return;
+        double d = (to - from) * e.getDistanceFromDragStartX() / track;
+        if (getInterval() > 0) d = getInterval() * std::round (d / getInterval());   // the width never changes, not even by rounding
+        d = juce::jlimit (from - lo0, to - hi0, d);                                   // it stops whole at the ends
+        setMinAndMaxValues (lo0 + d, hi0 + d, juce::sendNotificationSync);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (band == nullptr) juce::Slider::mouseUp (e); else band.reset();
+    }
+
+private:
+    double lo0 = 0, hi0 = 0;
+    std::unique_ptr<juce::Slider::ScopedDragNotification> band;   // while the range is dragged
+};
+
+/** The mouse wheel never changes a value (owner, 26 Dec 2026): over a slider it scrolls the panel under it. Call it with the editor
+    once all its children are there, and again with a slider made later. */
+inline void wheelOnlyScrolls (juce::Component& c)
+{
+    if (auto* s = dynamic_cast<juce::Slider*> (&c)) s->setScrollWheelEnabled (false);
+    if (auto* b = dynamic_cast<juce::ComboBox*> (&c)) b->setScrollWheelEnabled (false);
+    for (auto* child : c.getChildren()) wheelOnlyScrolls (*child);
+}
+
+/** Top-bar icons for StyledButton::setIcon (the same in every app): Play, Stop, Panel and Full Screen.
+    Panel and Full Screen are icons without text (owner, 26 Dec 2026): setPanelButton, setFullScreenButton. */
 inline void playIcon (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
 {
     juce::Path p;
@@ -168,12 +222,58 @@ inline void stopIcon (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour 
     g.setColour (c); g.fillRect (r.reduced (2.0f));
 }
 
-inline void panelIcon (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+/** The side panel: a frame with its right part split off; that part is filled while the panel is shown. */
+inline void drawPanelIcon (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, bool shown)
 {
     const float s = r.getWidth() / 24.0f;
     g.setColour (c);
     g.drawRoundedRectangle (r.getX() + 3 * s, r.getY() + 4 * s, 18 * s, 16 * s, 2 * s, 2 * s);
-    g.drawLine (r.getX() + 15 * s, r.getY() + 4 * s, r.getX() + 15 * s, r.getY() + 20 * s, 2 * s);
+    if (shown) g.fillRect (r.getX() + 14 * s, r.getY() + 5 * s, 6 * s, 14 * s);
+    else       g.drawLine (r.getX() + 15 * s, r.getY() + 4 * s, r.getX() + 15 * s, r.getY() + 20 * s, 2 * s);
+}
+inline void panelIcon      (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c) { drawPanelIcon (g, r, c, false); }
+inline void panelShownIcon (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c) { drawPanelIcon (g, r, c, true); }
+
+/** Full screen: the four corners of a frame. */
+inline void fullScreenIcon (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    const float s = r.getWidth() / 24.0f, a = 4 * s, b = 20 * s, l = 5 * s;
+    juce::Path p;
+    for (const float x : { a, b })
+        for (const float y : { a, b })
+        {
+            const float dx = x < 12 * s ? l : -l, dy = y < 12 * s ? l : -l;
+            p.startNewSubPath (r.getX() + x + dx, r.getY() + y);
+            p.lineTo (r.getX() + x, r.getY() + y);
+            p.lineTo (r.getX() + x, r.getY() + y + dy);
+        }
+    g.setColour (c);
+    g.strokePath (p, juce::PathStrokeType (2 * s));
+}
+
+static constexpr int kIconButtonWidth = 32;   // Panel and Full Screen in the top bar
+
+/** A button with an icon and no text: the tooltip says what it does, and the title is what a screen reader says. */
+inline void setIconOnly (StyledButton& b, std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> icon,
+                         const juce::String& title, const juce::String& tooltip)
+{
+    b.setButtonText ({});
+    b.setFontPx (14.0f);   // the icon is 2 px more: 16
+    b.setIcon (std::move (icon));
+    b.setTitle (title);
+    b.setTooltip (tooltip);
+}
+
+/** Call it at the start and whenever the panel is shown or hidden (not from a timer: it repaints). */
+inline void setPanelButton (StyledButton& b, bool panelShown)
+{
+    setIconOnly (b, panelShown ? panelShownIcon : panelIcon, panelShown ? "Hide Panel" : "Show Panel",
+                 panelShown ? "Hide the panel" : "Show the panel");
+}
+
+inline void setFullScreenButton (StyledButton& b)
+{
+    setIconOnly (b, fullScreenIcon, "Full Screen", "Full screen: only the field, without the top bar and the panel (V or F11). Esc comes back");
 }
 
 //==============================================================================
@@ -428,6 +528,7 @@ public:
         setColour (juce::ComboBox::focusedOutlineColourId, blue500);
         setColour (juce::PopupMenu::backgroundColourId, juce::Colours::white);
         setColour (juce::PopupMenu::textColourId, slate800);
+        setColour (juce::PopupMenu::headerTextColourId, slate900);   // JUCE's is white: not seen on a white menu
         setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xffdbeafe));
         setColour (juce::PopupMenu::highlightedTextColourId, slate900);
         setColour (juce::ToggleButton::textColourId, slate700);

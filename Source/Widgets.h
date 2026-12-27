@@ -75,6 +75,7 @@ public:
     std::function<void (const juce::String&)> onStatus;
 
     void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -86,5 +87,8 @@ private:
     int xToValue (float x) const;
 
     SlicerAudioProcessor& proc;
-    int dragging = -1;   // 0 = bottom (pitchMin), 1 = top (pitchMax)
+    bool isOverBand (float x) const;                    // between the thumbs, and on neither
+    void endDrag();
+    enum { kNone = -1, kBottom, kTop, kBoth };          // kBottom = pitchMin, kTop = pitchMax
+    int dragging = kNone, from[2] {};                   // from: the values when kBoth began
 };

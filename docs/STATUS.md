@@ -43,7 +43,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   no dialog** (owner: Slicer was the only ixi app that asked where to save); same toasts as the other apps.
   Checked here (tests + Standalone on a dummy JACK server); pushed without a build at the owner's request, so the
   owner has not tried it in a build yet. Guide PR #31 (§3 / §6) merged.
-- `main` = PR #45. Release v0.4.2 (pitch numbers + Rec WAV without dialog + SAMPLING Gain + full screen + cards that fold + background image) only when the owner asks.
+- `main` = PR #48. Release v0.4.2 (limiter + smaller detune + pitch numbers + Rec WAV without dialog + SAMPLING Gain + full screen + cards that fold + background image) only when the owner asks.
 - **"Idle = no repaints" test** (owner, 2026-12-23; in Slicer only: not in the guide, not sent to the other apps
   unless the owner asks), merged in PR #40. SlicerTest section "Idle":
   the editor in a real window, a sample loaded, stopped, Box speed 0, processBlock running; settles 1.5 s, then
@@ -57,12 +57,18 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: 153b2d7**: read up to there. Slicer has all of it.
+- **Guide: b525031**: read up to there. Still missing in Slicer, for a second batch (not started, ask the owner first): a waiting plugin state is
+  kept until it is applied (`snippets/TimedMessageLock.h`), a recording ends when the sample rate changes, the sampler's Waiting to Recording
+  change is atomic and a held `R` counts once, CI `concurrency` and a full build before the tag, whether Esc clears the selection, NaN in a gliding
+  parameter. For the owner to decide: a right-button menu on the layers, a built-in sound for the first start.
+- **First batch** (owner, 2026-12-27), merged in PR #48, tried by the owner: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
+  limiter, the system's sound card on Linux. See DECISIONS.
 - **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".
 - **Merged in PR #46** (2026-12-25; the owner tried the build: "todo ok"): the common session code, errors in red, the four presets, round thumbs in Pitch
   Range, sliders pixel by pixel, the seven more scales, the guide's look, Region and `FoldHead`.
-- **Background image with the guide's `BackImage.h`**: done, branch `after-pr46` (pushed, not tried by the owner yet). Nothing else is pending.
-- **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale.
+- **Background image with the guide's `BackImage.h`**: merged in PR #47, tried by the owner.
+- **Smaller detune** (owner, 2026-12-27): merged in PR #48, with the four presets made again; tried by the owner (Melody stays with six layers on three notes). See DECISIONS "Pitch grid".
+- **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale, and that of the Grey node's X gives a smaller detune.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.
 - **SAMPLING Gain** (owner, 2026-12-24: the same rule in every app; guide PR #33), merged in PR #41, not released

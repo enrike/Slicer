@@ -386,6 +386,190 @@ static void testOldState (const juce::File& outDir)
     check (q.store.displayNames() == p.store.displayNames() && q.store.selected == "a first.json", "... and are kept when it is saved again");
 }
 
+/** As loud as a file can be: a chord of saws up to 0 dBFS that never stops. */
+static void writeLoudWav (const juce::File& file)
+{
+    juce::AudioBuffer<float> b (1, 44100 * 3);
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        float v = 0;
+        for (double f : { 110.0, 220.0, 331.0 }) v += (float) (2.0 * std::fmod (i * f / 44100.0, 1.0) - 1.0);
+        b.setSample (0, i, v);
+    }
+    b.applyGain (0.999f / b.getMagnitude (0, b.getNumSamples()));
+    std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (file);
+    juce::WavAudioFormat wav;
+    auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
+    w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+
+static juce::MouseEvent mouseAt (juce::Component& c, float x, float fromX, int mods = juce::ModifierKeys::leftButtonModifier)
+{
+    const float y = (float) c.getHeight() * 0.5f;
+    const auto now = juce::Time::getCurrentTime();
+    return { juce::Desktop::getInstance().getMainMouseSource(), { x, y }, mods, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, { fromX, y }, now, 1, x != fromX };
+}
+
+/** The limiter (ixi-juce-guide §6), and in the editor: its row, Pitch Range moved whole, the wheel and the two buttons with only an icon. */
+static void testLimiterAndEditor (const juce::File& outDir)
+{
+    std::cout << "Limiter" << std::endl;
+    const auto loud = outDir.getChildFile ("limiter-loud.wav");
+    loud.deleteFile();
+    writeLoudWav (loud);
+    SlicerAudioProcessor p;
+    p.setPlayConfigDetails (0, 2, 48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+    check (p.getParam ("limiter") > 0.5f && p.getLatencySamples() == ixi::Limiter::latency (48000.0), "on at first; the host is told its delay (" + juce::String (p.getLatencySamples()) + " samples)");
+    p.loadSampleFiles ({ loud });
+    waitFor ([&] { return p.getActiveSample() != nullptr && ! p.isLoadingSamples(); });
+    p.setParam ("layers", 8.0f);
+    p.setParam ("boxSpeed", 0.0f);
+    for (auto& b : p.boxes) { b.x.store (0.5f); b.y.store (0.05f); }   // all of them loud, and in the middle
+    p.setParam ("masterDb", 6.0f);
+    p.setParam ("play", 1.0f);
+    juce::AudioBuffer<float> out;
+    p.takeLimiterDb();
+    p.setParam ("limiter", 0.0f);
+    const float free = render (p, out, 400);
+    check (free > 1.0f && p.takeLimiterDb() > -0.1f, "off: 8 loud layers with Vol at +6 dB go over 0 dBFS (" + juce::String (juce::Decibels::gainToDecibels (free), 1) + " dBFS) and it takes nothing off");
+    p.setParam ("limiter", 1.0f);
+    render (p, out, 4);
+    const float held = render (p, out, 400), took = p.takeLimiterDb();
+    check (held > 0.5f && held <= 1.0001f && took < -0.1f, "on: never over 0 dBFS (" + juce::String (juce::Decibels::gainToDecibels (held), 2) + " dBFS), and it says how much it takes off (" + juce::String (took, 1) + " dB)");
+
+    p.setParam ("limiter", 0.0f);
+    auto session = p.snapshotSession();
+    juce::MemoryBlock state;
+    p.getStateInformation (state);
+    p.setParam ("limiter", 1.0f);
+    check (session["limiter"].isBool() && p.applySession (session) && p.getParam ("limiter") < 0.5f, "off is saved in the session");
+    session.getDynamicObject()->removeProperty ("limiter");
+    check (p.applySession (session) && p.getParam ("limiter") > 0.5f, "a session from before it opens with it on");
+    SlicerAudioProcessor q;
+    q.setStateInformation (state.getData(), (int) state.getSize());
+    check (q.getParam ("limiter") < 0.5f, "... and in the plugin's state");
+
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+    ed->setSize (1280, 780);
+    std::vector<juce::Component*> all;
+    std::function<void (juce::Component&)> collect = [&] (juce::Component& c) { all.push_back (&c); for (auto* ch : c.getChildren()) collect (*ch); };
+    collect (*ed);
+    auto shot = [&] (const char* name)
+    {
+        auto f = outDir.getChildFile (name);
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f), os);
+    };
+    InspectorPanel* panel = nullptr;
+    PitchRangeComponent* range = nullptr;
+    ui::StyledButton *panelBtn = nullptr, *fullBtn = nullptr;
+    int wheels = 0, sliders = 0;
+    for (auto* c : all)
+    {
+        if (auto* x = dynamic_cast<InspectorPanel*> (c)) panel = x;
+        if (auto* x = dynamic_cast<PitchRangeComponent*> (c)) range = x;
+        if (auto* x = dynamic_cast<ui::StyledButton*> (c)) { if (x->getTitle() == "Hide Panel") panelBtn = x; if (x->getTitle() == "Full Screen") fullBtn = x; }
+        if (auto* x = dynamic_cast<juce::Slider*> (c)) { ++sliders; if (x->isScrollWheelEnabled()) ++wheels; }
+    }
+    if (panel == nullptr || range == nullptr || panelBtn == nullptr || fullBtn == nullptr) { check (false, "the editor has its panel, Pitch Range and the two buttons"); return; }
+    auto amber = [&]
+    {
+        for (auto* c : all)
+            if (auto* b = dynamic_cast<ui::Badge*> (c); b != nullptr && b->isVisible() && b->getText().startsWith ("-") && b->getText().endsWith (" dB")) return b->getText();
+        return juce::String();
+    };
+    panel->tickSampler();
+    check (amber().isEmpty(), "what the limiter did before the window was open is not shown");
+    render (p, out, 40);
+    panel->tickSampler();
+    check (amber().isNotEmpty(), "while it works, SETTINGS says how much it takes off (" + amber() + ")");
+    check (panel->fitsWithoutScrolling(), "the panel still fits at the default size");
+    shot ("limiter.png");
+    p.setParam ("play", 0.0f);
+    render (p, out, 400);
+    p.takeLimiterDb();
+    juce::Thread::sleep (1050);
+    panel->tickSampler();
+    check (amber().isEmpty(), "... and a second later it is gone");
+
+    check (sliders >= 5 && wheels == 0, "the wheel changes no slider (" + juce::String (sliders) + ")");
+    check (panelBtn->getButtonText().isEmpty() && fullBtn->getButtonText().isEmpty() && fullBtn->getX() > panelBtn->getX() && panelBtn->getWidth() == ui::kIconButtonWidth, "Panel and Full Screen: only the icon, at the end of the bar");
+    ed->setSize (960, 600);
+    check (fullBtn->isVisible() && fullBtn->getRight() <= 960, "Full Screen is there in the narrowest window");
+    shot ("narrow.png");
+    ed->setSize (1280, 780);
+
+    p.setParam ("pitchGrid", 0.0f);
+    auto lo = [&] { return juce::roundToInt (p.getParam ("pitchMin")); };
+    auto hi = [&] { return juce::roundToInt (p.getParam ("pitchMax")); };
+    auto text = [&] { return " (" + juce::String (lo()) + " to " + juce::String (hi()) + ")"; };
+    const float w = (float) range->getWidth(), perSt = (w - 13.0f) / 72.0f, mid = w * 0.5f;
+    auto drag = [&] (float from, float to, int mods = juce::ModifierKeys::leftButtonModifier)
+    {
+        range->mouseDown (mouseAt (*range, from, from, mods));
+        if (to != from) range->mouseDrag (mouseAt (*range, to, from, mods));
+        range->mouseUp (mouseAt (*range, to, from, mods));
+    };
+    p.setParam ("pitchMin", -12.0f); p.setParam ("pitchMax", 7.0f);
+    drag (mid, mid);
+    check (lo() == -12 && hi() == 7, "Pitch Range: a click between the thumbs moves nothing");
+    drag (mid, mid + 5.0f * perSt);
+    check (lo() == -7 && hi() == 12, "... dragging there moves both" + text());
+    drag (mid, mid + 500.0f);
+    check (lo() == 17 && hi() == 36, "... and it stops whole at the end" + text());
+    p.setParam ("pitchMin", 10.0f); p.setParam ("pitchMax", -10.0f);
+    drag (mid, mid - 3.0f * perSt);
+    check (lo() == 7 && hi() == -13, "... also upside down" + text());
+    p.setParam ("pitchMin", -12.0f); p.setParam ("pitchMax", 12.0f);
+    const float top = mid + 12.0f * perSt;
+    drag (top, top + 4.0f * perSt);
+    check (lo() == -12 && hi() == 16, "... a thumb still moves alone" + text());
+    p.setParam ("pitchMin", 0.0f); p.setParam ("pitchMax", 0.0f);
+    drag (mid, mid + 6.0f * perSt, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
+    check (lo() == 6 && hi() == 6, "... and with Shift both, for when they are together" + text());
+    loud.deleteFile();
+}
+
+/** The Grey node's detune: a tone from the first layer to the last, and the sessions of before. */
+static void testDetune()
+{
+    std::cout << "Detune" << std::endl;
+    SlicerAudioProcessor p;
+    p.setParam ("pitchGrid", 0.0f);
+    p.setParam ("node2y", 0.5f);
+    auto last = [&] { return slicer::layerSemitones (p.getModelParams(), p.getLayerCount() - 1); };
+    bool tone = true;
+    for (int n = 2; n <= 8; ++n)
+    {
+        p.setParam ("layers", (float) n);
+        p.setParam ("node2x", 1.0f);
+        tone = tone && std::abs (last() - 2.0) < 1.0e-5;
+        p.setParam ("node2x", 0.0f);
+        tone = tone && std::abs (last() + 2.0) < 1.0e-5;
+    }
+    check (tone, "at the edges, the last layer is a tone over or under the first, with 2 to 8 layers");
+    p.setParam ("layers", 1.0f);
+    check (std::abs (last()) < 1.0e-9, "... and with one layer nothing changes");
+
+    p.setParam ("layers", 5.0f);
+    p.setParam ("node2x", 0.8f);
+    const auto saved = juce::JSON::parse (juce::JSON::toString (p.snapshotSession()));
+    p.setParam ("node2x", 0.1f);
+    p.applySession (saved);
+    check (std::abs (p.getParam ("node2x") - 0.8f) < 1.0e-5f, "a session brings its detune back");
+    auto old = [&] (double stepSt)     // as v0.4.1 and the web app save it: 12 st per layer across the field
+    {
+        auto s = juce::JSON::parse (juce::JSON::toString (saved));
+        s["nodes"][2].getDynamicObject()->setProperty ("x", 0.5 + stepSt / 12.0);
+        p.applySession (s);
+        return last();
+    };
+    check (std::abs (old (0.3) - 1.2) < 1.0e-5, "an old session with 0.3 st per layer sounds the same");
+    check (std::abs (old (-6.0) + 2.0) < 1.0e-5, "... and one with 6 st per layer opens with a tone in all");
+}
+
 /** The four presets (ixi-juce-guide §5). */
 static void testPresets (const juce::File& outDir)
 {
@@ -395,21 +579,7 @@ static void testPresets (const juce::File& outDir)
     dir.deleteRecursively();
     dir.createDirectory();
     const auto wavFile = dir.getChildFile ("loud.wav");
-    {
-        // as loud as a file can be: a chord of saws up to 0 dBFS that never stops
-        juce::AudioBuffer<float> b (1, 44100 * 3);
-        for (int i = 0; i < b.getNumSamples(); ++i)
-        {
-            float v = 0;
-            for (double f : { 110.0, 220.0, 331.0 }) v += (float) (2.0 * std::fmod (i * f / 44100.0, 1.0) - 1.0);
-            b.setSample (0, i, v);
-        }
-        b.applyGain (0.999f / b.getMagnitude (0, b.getNumSamples()));
-        std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (wavFile);
-        juce::WavAudioFormat wav;
-        auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (44100).withNumChannels (1).withBitsPerSample (24));
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
-    }
+    writeLoudWav (wavFile);
     juce::Image img (juce::Image::ARGB, 8, 8, true);
     const auto png = dir.getChildFile ("mine.png");
     { juce::FileOutputStream os (png); juce::PNGImageFormat().writeImageToStream (img, os); }
@@ -450,6 +620,7 @@ static void testPresets (const juce::File& outDir)
         check (p.getLibrary().size() == 1 && p.getActiveSample() != nullptr && p.ui.image != nullptr && p.ui.image->name == "mine.png"
                    && std::abs (p.getParam ("clipStart") - 0.25f) < 1.0e-3f && std::abs (p.getParam ("clipEnd") - 0.75f) < 1.0e-3f && p.isPlaying(),
                key + ": the sample, its region, the image and Play stay (" + (p.ui.image != nullptr ? p.ui.image->name : juce::String ("no image")) + ", " + juce::String (p.getParam ("clipStart"), 3) + " to " + juce::String (p.getParam ("clipEnd"), 3) + (p.isPlaying() ? ", playing)" : ", stopped)"));
+        p.setParam ("limiter", 0.0f);   // with it on, no preset would ever go over
         const float peak = render (p, out, 40 * 48000 / 512);
         const double rms = juce::Decibels::gainToDecibels ((double) out.getRMSLevel (0, 0, out.getNumSamples()));
         check (peak > 0.05f && peak < 1.0f, key + ": 40 s of the loudest sample stay under 0 dBFS (peak " + juce::String (juce::Decibels::gainToDecibels (peak), 1) + ", RMS " + juce::String (rms, 1) + ")");
@@ -457,12 +628,12 @@ static void testPresets (const juce::File& outDir)
         {
             const auto mp = p.getModelParams();
             bool inTime = true;
-            const double beat = computeSlice (mp, 4).L / getRate (mp, 4);
+            const double beat = computeSlice (mp, 0).L / getRate (mp, 0);
             juce::StringArray beats;
             for (int i = 0; i < p.getLayerCount(); ++i)
             {
-                const double n = computeSlice (mp, i).L / getRate (mp, i) / beat * 3.0;
-                beats.add (juce::String (n / 3.0, 2));
+                const double n = computeSlice (mp, i).L / getRate (mp, i) / beat;
+                beats.add (juce::String (n, 2));
                 inTime = inTime && std::abs (n - std::round (n)) < 0.02;
             }
             check (inTime, "2 Rhythm: the loops keep in time (" + beats.joinIntoString (", ") + ")");
@@ -777,6 +948,8 @@ int main (int argc, char** argv)
 
     std::cout << "State of v0.4.1" << std::endl;
     testOldState (outDir);
+    testLimiterAndEditor (outDir);
+    testDetune();
 
     auto proc = std::make_unique<SlicerAudioProcessor>();
     proc->prepareToPlay (48000.0, 512);
@@ -882,7 +1055,8 @@ int main (int argc, char** argv)
 
         // Pitch grids
         mp.pitchB = -12; mp.pitchT = 12;
-        mp.nodes[2] = { 0.5f + 1.5f / 12.0f, (float) slicer::semitonesToNormY (mp, 2.0) };   // base +2 st, spread +1.5 st
+        mp.nodes[2] = { 0.875f, (float) slicer::semitonesToNormY (mp, 2.0) };   // base +2 st, spread +1.5 st
+        mp.layers = 2;
         mp.grid = slicer::PitchGrid::Off;
         check (std::abs (slicer::layerSemitones (mp, 1) - 3.5) < 1e-6, "grid off: layer 1 = base + spread (3.5 st)");
         mp.grid = slicer::PitchGrid::Scale; mp.scale = 1;   // Major

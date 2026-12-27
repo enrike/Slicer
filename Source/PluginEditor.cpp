@@ -68,6 +68,7 @@ public:
         setCurrentColour (initial, juce::dontSendNotification);
         setSize (300, 300);
         addChangeListener (this);
+        ixi::ui::wheelOnlyScrolls (*this);
     }
     ~BackgroundPicker() override { removeChangeListener (this); }
 
@@ -125,11 +126,10 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     recBtn.setTooltip ("Record the stereo master output to ~/Music/Slicer/slicer_YYYY_MM_DD_HH_MM_SS.wav (24-bit)");
     helpBtn.onClick = [this] { if (help.isVisible()) closeHelp(); else openHelp(); };
     helpBtn.setTooltip ("Quick help (H or ?)");
-    panelBtn.setIcon (panelIcon);
+    setPanelButton (panelBtn, panelVisible);
     panelBtn.onClick = [this] { showPanel (! panelVisible); };
-    panelBtn.setTooltip ("Show or hide right panel (C)");
     fullBtn.onClick = [this] { setFull (true); };
-    fullBtn.setTooltip ("Only the field, without the top bar and the panel (V or F11). Esc comes back");
+    setFullScreenButton (fullBtn);
     exitFullBtn.onClick = [this] { setFull (false); };
     exitFullBtn.setTooltip ("Back to the top bar and the panel (Esc, V or F11)");
 
@@ -155,6 +155,7 @@ SlicerAudioProcessorEditor::SlicerAudioProcessorEditor (SlicerAudioProcessor& p)
     lastLabelsMs = -1000.0;   // fill every label right away
     timerCallback();
     startTimerHz (60);
+    wheelOnlyScrolls (*this);
 }
 
 SlicerAudioProcessorEditor::~SlicerAudioProcessorEditor()
@@ -237,14 +238,16 @@ void SlicerAudioProcessorEditor::resized()
         top.removeFromRight (gap);
     };
 
-    // Full Screen: only when everything else fits (the keys V and F11 are always there)
+    // the buttons always stay: in the narrowest windows the L / R peaks go (ixi-juce-guide §3)
     const float titleW = textWidth (sans (14.0f, true), "Slicer") + 5 + textWidth (sans (11.0f), versionLabel()) + 2;
-    constexpr int fullW = 84;
-    constexpr int groupW = 8 + 66 + 8 + 124 + 8 + 54 + 8 + 54 + 8 + 22 + 5 + 76 + 5 + 50 + 8;
-    const int needed = (int) titleW + 8 + logoLink->idealWidth() + 10 + (78 + 8) + (groupW + 8) + (88 + 8) + (52 + 8) + (104 + 8) + (fullW + 8);
-    fullBtn.setVisible (top.getWidth() >= needed);
-    if (fullBtn.isVisible()) takeRight (fullBtn, fullW);
-    takeRight (panelBtn, 104);
+    int groupW = 8 + 66 + 8 + 124 + 8 + 54 + 8 + 54 + 8 + 22 + 5 + 76 + 5 + 50 + 8;
+    const int needed = (int) titleW + 8 + logoLink->idealWidth() + 10 + (78 + 8) + (groupW + 8) + (88 + 8) + (52 + 8) + 2 * (kIconButtonWidth + 8);
+    const bool peaks = top.getWidth() >= needed;
+    peakL.setVisible (peaks);
+    peakR.setVisible (peaks);
+    if (! peaks) groupW -= 2 * (54 + 8);
+    takeRight (fullBtn, kIconButtonWidth);
+    takeRight (panelBtn, kIconButtonWidth);
     takeRight (helpBtn, 52);
     takeRight (recBtn, 88);
 
@@ -256,8 +259,11 @@ void SlicerAudioProcessorEditor::resized()
         auto put = [&] (juce::Component& c, int w, int h, int gap = 8) { c.setBounds (centred (r.removeFromLeft (w), h)); r.removeFromLeft (gap); };
         put (engineBadge, 66, 16);
         put (vu, 124, 26);
-        put (peakL, 54, 20);
-        put (peakR, 54, 20);
+        if (peaks)
+        {
+            put (peakL, 54, 20);
+            put (peakR, 54, 20);
+        }
         put (volLbl, 22, 16, 5);
         put (masterSlider, 76, 20, 5);
         put (masterDbLbl, 50, 16, 0);
@@ -501,7 +507,7 @@ void SlicerAudioProcessorEditor::toggleGuides()
 void SlicerAudioProcessorEditor::showPanel (bool v)
 {
     panelVisible = v;
-    panelBtn.setButtonText (v ? "Hide Panel" : "Show Panel");
+    setPanelButton (panelBtn, v);
     resized();
 }
 
