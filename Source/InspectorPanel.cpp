@@ -132,7 +132,7 @@ public:
                  &sessionRow, &resetBtn,
                  &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR,
                  &gridLbl, &gridCombo, &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn,
-                 &imageLbl, &imageBtn, &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
+                 &imageLbl, &imageBtn, &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg, &limiterLbl, &limiterSeg })
             addAndMakeVisible (c);
 
         auto status = [this] (const juce::String& s) { if (actions.status) actions.status (s); };
@@ -349,7 +349,7 @@ public:
 
         pitchLbl.setText ("Pitch Range");
         pitchVal.setFont (mono (10.0f));
-        pitchRange.setTooltip (u8 ("Bottom = minimum \xc2\xb7 Top = maximum \xc2\xb7 Double-click: reset \xc2\xb1" "12 st"));
+        pitchRange.setTooltip (u8 ("Bottom = minimum \xc2\xb7 Top = maximum \xc2\xb7 Drag between the thumbs (or Shift + drag one): move both \xc2\xb7 Double-click: reset \xc2\xb1" "12 st"));
         for (auto* l : { &pitchScaleL, &pitchScaleC, &pitchScaleR }) l->setFont (mono (9.0f));
         pitchScaleL.setText ("-36"); pitchScaleC.setText ("0 st"); pitchScaleR.setText ("+36");
 
@@ -405,6 +405,17 @@ public:
                            "Crop: the image keeps its proportions and fills the field");
         fitSeg.onChange = [this] (bool crop) { proc.ui.imageCrop = crop; };
 
+        limiterLbl.setText ("Limiter");
+        limiterLbl.setTooltip ("On: when the output goes over 0 dB it is turned down for a moment, so it does not distort. Under 0 dB it changes nothing");
+        limiterSeg.onChange = [this, status] (bool on)
+        {
+            proc.setParam ("limiter", on ? 1.0f : 0.0f);
+            status (on ? "Limiter on." : "Limiter off: over 0 dB the output may distort.");
+        };
+        limiterBadge.setTooltip ("The limiter is working: this is how much it turns the output down. Lower Vol, or mute some layers, and it goes");
+        addChildComponent (limiterBadge);
+        proc.takeLimiterDb();   // what it did before the window was open says nothing
+
         guidesBtn.setTooltip ("Show or hide the pitch & cent reference marks on the right (G)");
         guidesBtn.onClick = [this, status]
         {
@@ -417,8 +428,21 @@ public:
     }
 
     /** SAMPLING card: meter (every call), state badge and button (4 times a second; the button blinks). */
+    /** How much the limiter takes off: the most of the last second, so that it can be read. */
+    void tickLimiter (double now)
+    {
+        const float db = proc.takeLimiterDb();
+        if (db > limiterDb && now - limiterAtMs < 1000.0) return;
+        limiterDb = db;
+        limiterAtMs = now;
+        if (limiterWorks()) limiterBadge.set (juce::String (db, 1) + " dB", Badge::Tone::warn);
+        limiterBadge.setVisible (limiterWorks() && proc.cardOpen[Proc::kSettingsCard]);
+    }
+    bool limiterWorks() const { return limiterDb <= -0.1f; }
+
     void tickSampler (bool force = false)
     {
+        tickLimiter (juce::Time::getMillisecondCounterHiRes());
         const double now = juce::Time::getMillisecondCounterHiRes();
         float l = 0, r = 0;
         proc.recorder.takePeaks (l, r);
@@ -529,6 +553,7 @@ public:
 
         revSeg.setState (reverse);
         const bool inv = proc.getParam ("invertPan") > 0.5f;
+        limiterSeg.setState (proc.getParam ("limiter") > 0.5f);
         invSeg.setState (inv);
         const bool bounce = proc.getParam ("bounce") > 0.5f;
         bounceSeg.setState (bounce);
@@ -834,15 +859,23 @@ public:
                 place (fitSeg, row.removeFromRight (fitSeg.getIdealWidth()));
                 y += smallH + mt;
             }
+            // Limiter  -9.8 dB  [OFF|ON]
+            row = { x0, y, w, smallH };
+            place (limiterLbl, row.removeFromLeft (limiterLbl.getIdealWidth()));
+            row.removeFromLeft (8);
+            place (limiterSeg, row.removeFromRight (limiterSeg.getIdealWidth()));
+            place (limiterBadge, row.removeFromLeft (58).withSizeKeepingCentre (58, 16));
+            y += smallH + mt;
             place (resetBtn, { x0 + w - 104, y, 104, 20 });
             y += 20;
         }
         endFold (Proc::kSettingsCard, { &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR, &gridLbl, &gridCombo,
-                                        &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn, &imageLbl, &imageBtn, &resetBtn });
+                                        &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn, &imageLbl, &imageBtn, &limiterLbl, &limiterSeg, &resetBtn });
         if (apply)
         {
             for (auto* c : std::initializer_list<juce::Component*> { &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
                 c->setVisible (hasImage && open[Proc::kSettingsCard]);
+            limiterBadge.setVisible (limiterWorks() && open[Proc::kSettingsCard]);
             fitImageName();
             placeFoldBadges();
         }
@@ -894,6 +927,11 @@ private:
     TextItem imageLbl { lblFont() }, amountLbl { lblFont() }, fitLbl { lblFont() }, amountVal { mono (10.0f), slate700, juce::Justification::centredRight };
     StyledButton imageBtn { "Load Image", StyledButton::normal(), 10.0f }, imageDelBtn { u8 (IXI_TIMES), StyledButton::danger(), 12.0f };
     juce::Slider amount;
+    TextItem limiterLbl { lblFont() };
+    Badge limiterBadge;
+    float limiterDb = 0.0f;
+    double limiterAtMs = -1.0e9;
+    SegmentedToggle limiterSeg { "OFF", "ON", green };
     SegmentedToggle fitSeg { "Stretch", "Crop", blue };
     juce::Rectangle<int> foldCards[Proc::kNumFoldCards];
     juce::String sessionName { "No sessions" };

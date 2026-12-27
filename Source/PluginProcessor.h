@@ -24,6 +24,7 @@
 #include "SlicerModel.h"
 #include "SampleRecorder.h"
 #include "FieldImage.h"
+#include "source/Limiter.h"
 #include "session/SessionStore.h"
 #include <map>
 #include <condition_variable>
@@ -268,6 +269,7 @@ public:
     std::array<std::atomic<float>, slicer::kMaxLayers> playheadFile {};   // playhead in file fraction
     std::atomic<float> peakL { 0.0f }, peakR { 0.0f };                  // max |x| since last read
     std::atomic<double> lastProcessMs { 0.0 };
+    float takeLimiterDb() noexcept                      { return limiter.takeReductionDb(); }   // 0 or less; only the panel asks
     std::atomic<bool> voicesActive { false };
     double getHostSampleRate() const                    { return hostSampleRate; }
 
@@ -300,7 +302,7 @@ private:
         std::atomic<float>* nodeX[3] {}; std::atomic<float>* nodeY[3] {};
         std::atomic<float>* mute[slicer::kMaxLayers] {};
         std::atomic<float> *clipStart {}, *clipEnd {}, *pitchMin {}, *pitchMax {}, *layers {}, *play {},
-                           *reverse {}, *bounce {}, *pitchGrid {}, *scale {}, *boxSpeed {}, *masterDb {}, *invertPan {};
+                           *reverse {}, *bounce {}, *pitchGrid {}, *scale {}, *boxSpeed {}, *masterDb {}, *invertPan {}, *limiter {};
     } raw;
     void renderVoices (juce::AudioBuffer<float>&, const SampleData&, const slicer::ModelParams&,
                        int layers, bool reverse, bool restart, bool fadingOut, bool relocate);
@@ -317,6 +319,7 @@ private:
 
     double hostSampleRate = 44100.0;
     double masterGainSmoothed = 0.0;
+    ixi::Limiter limiter;                              // at the output, after Vol (ixi-juce-guide §6)
     bool wasPlaying = false, lastReverse = false;
     int fadeSamplesLeft = 0;
     std::atomic<bool> restartRequested { true };

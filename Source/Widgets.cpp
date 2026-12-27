@@ -203,41 +203,78 @@ void PitchRangeComponent::paint (juce::Graphics& g)
     }
 }
 
+bool PitchRangeComponent::isOverBand (float x) const
+{
+    const float b = valueToX (std::round (proc.getParam ("pitchMin"))), t = valueToX (std::round (proc.getParam ("pitchMax")));
+    return x > std::min (b, t) + kThumbW * 0.5f && x < std::max (b, t) - kThumbW * 0.5f;
+}
+
+void PitchRangeComponent::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (isOverBand (e.position.x) ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
 void PitchRangeComponent::mouseDown (const juce::MouseEvent& e)
 {
     const float b = std::round (proc.getParam ("pitchMin")), t = std::round (proc.getParam ("pitchMax"));
     const float db = std::abs (e.position.x - valueToX (b)), dt = std::abs (e.position.x - valueToX (t));
-    if (std::min (db, dt) > kThumbW) { dragging = -1; return; }
-    if (std::abs (db - dt) < 0.5f) dragging = b >= 0 ? 0 : 1;
-    else                           dragging = db < dt ? 0 : 1;
-    proc.beginGesture (dragging == 0 ? "pitchMin" : "pitchMax");
-    setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+    dragging = kNone;
+    if (e.mods.isLeftButtonDown() && isOverBand (e.position.x)) dragging = kBoth;
+    else if (std::min (db, dt) > kThumbW)                       return;
+    else if (e.mods.isShiftDown())                              dragging = kBoth;    // the thumbs together: nothing between them
+    else if (std::abs (db - dt) < 0.5f)                         dragging = b >= 0 ? kBottom : kTop;
+    else                                                        dragging = db < dt ? kBottom : kTop;
+    from[0] = (int) b;
+    from[1] = (int) t;
+    if (dragging != kTop)    proc.beginGesture ("pitchMin");
+    if (dragging != kBottom) proc.beginGesture ("pitchMax");
+    setMouseCursor (dragging == kBoth ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
     repaint();
 }
 
 void PitchRangeComponent::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging < 0) return;
-    const auto id = dragging == 0 ? "pitchMin" : "pitchMax";
-    const int v = xToValue (e.position.x);
-    if (v != (int) std::round (proc.getParam (id)))
+    if (dragging == kNone) return;
+    int to[2] = { juce::roundToInt (proc.getParam ("pitchMin")), juce::roundToInt (proc.getParam ("pitchMax")) };
+    const int was[2] = { to[0], to[1] };
+    if (dragging == kBoth)
     {
-        proc.setParamInGesture (id, (float) v);
-        proc.applySnapToMovablePoints();
-        repaint();
+        // the whole range, its width unchanged; it stops whole at the ends
+        const float perPixel = 72.0f / std::max (1.0f, (float) getWidth() - kThumbW);
+        const int d = juce::jlimit (-36 - std::min (from[0], from[1]), 36 - std::max (from[0], from[1]),
+                                    juce::roundToInt ((e.position.x - e.mouseDownPosition.x) * perPixel));
+        to[0] = from[0] + d;
+        to[1] = from[1] + d;
     }
+    else
+    {
+        to[dragging] = xToValue (e.position.x);
+    }
+    if (to[0] == was[0] && to[1] == was[1]) return;
+    if (to[0] != was[0]) proc.setParamInGesture ("pitchMin", (float) to[0]);
+    if (to[1] != was[1]) proc.setParamInGesture ("pitchMax", (float) to[1]);
+    proc.applySnapToMovablePoints();
+    repaint();
 }
 
-void PitchRangeComponent::mouseUp (const juce::MouseEvent&)
+void PitchRangeComponent::endDrag()
 {
-    if (dragging >= 0) proc.endGesture (dragging == 0 ? "pitchMin" : "pitchMax");
-    dragging = -1;
-    setMouseCursor (juce::MouseCursor::NormalCursor);
+    if (dragging == kNone) return;
+    if (dragging != kTop)    proc.endGesture ("pitchMin");
+    if (dragging != kBottom) proc.endGesture ("pitchMax");
+    dragging = kNone;
+}
+
+void PitchRangeComponent::mouseUp (const juce::MouseEvent& e)
+{
+    endDrag();
+    mouseMove (e);   // the pointer for where it is now
     repaint();
 }
 
 void PitchRangeComponent::mouseDoubleClick (const juce::MouseEvent&)
 {
+    endDrag();   // setParam makes its own gestures
     proc.setParam ("pitchMin", -12.0f);
     proc.setParam ("pitchMax", 12.0f);
     proc.applySnapToMovablePoints();

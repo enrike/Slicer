@@ -28,7 +28,9 @@ behave the same. Add a line whenever something new is decided.
 
 ## Standalone window
 - Linux: JACK (ixi-juce-guide §4). `JUCE_JACK=1`; on the first run (flag `jackChecked`) the Standalone switches
-  to JACK if a server answers (pipewire-jack included) and saves it; a device chosen later wins. One client
+  to JACK if a server answers (pipewire-jack included). Until the user chooses a card in Audio/MIDI Settings, each start takes
+  the system's default card and microphone (owner, 2026-12-27; `Source/standalone/SystemSoundCard.h`, from the guide). An install
+  of before keeps its card. One client
   with `in_N` / `out_N` ports (one per channel of the device; the extra ones stay idle).
 - Maximise button (setTitleBarButtonsRequired via callAsync, or the window opens at its
   minimum size). Restore after un-maximise tracked by the app (KDE did not restore).
@@ -36,7 +38,7 @@ behave the same. Add a line whenever something new is decided.
   JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP). Save/load/reset state lives in Session.
 - The app reopens with the state it was closed with (settings file).
 
-- **Full screen** (shared rule, owner, 2026-12-24; ixi-juce-guide §3): only the field. Button "Full Screen" after Hide Panel
+- **Full screen** (shared rule, owner, 2026-12-24; ixi-juce-guide §3): only the field. The last button of the bar
   (hidden when the bar has no room), V or F11 in and out; Esc cancels a drag or closes Help first, then leaves, and never
   stops the sound; "Exit Full Screen" at the top right while the pointer is within 60 px of the top. Never saved. C does
   nothing meanwhile. In a plugin the field fills the plugin's window.
@@ -62,6 +64,12 @@ behave the same. Add a line whenever something new is decided.
   each pixel, so that the thin lines of a score come out even. `FieldImage.h` keeps only what Slicer needs: name, link and id.
 - **A click on an empty part of the panel** gives the keyboard to nobody (guide §10): the first menu took it, and with it the arrow keys.
 - **Sliders move pixel by pixel** (guide §3): no steps in Box speed (nor in its host parameter), Amount, Gain and Start at. The values shown are rounded.
+- **Panel and Full Screen are icons without text** (owner, 2026-12-26; guide §3), 32 px each, the last two of the bar.
+  They always stay: in the narrowest windows the L / R peaks go.
+- **The wheel over a slider never changes its value** (owner, 2026-12-26; guide §3): it scrolls the panel. `wheelOnlyScrolls` at the end
+  of the editor's constructor, and in the colour picker. The wheel over the field is as before.
+- **Dragging between the thumbs of Pitch Range moves it whole** (owner, 2026-12-27; guide §3). Slicer keeps its own `PitchRangeComponent` and
+  not the guide's `RangeSlider`, because here the range can be upside down (minimum over maximum).
 - **Pitch Range has round thumbs** (owner, 2026-12-25), 13 px like every other slider and the other apps; they were rectangles.
 - Randomising positions is called **Scramble** (section title); its buttons say only what they
   scramble ("White", "Layers (L)", "All (Layers + Control)"), no "Rnd" / "Random" prefix.
@@ -187,6 +195,13 @@ behave the same. Add a line whenever something new is decided.
   message (a long file takes gigabytes, and a damaged FLAC / Ogg header can claim hours); an allocation
   failure is reported instead of crashing. Loading stops between files / 1M-frame chunks when the
   processor is destroyed.
+
+## Limiter (owner, 2026-12-26; ixi-juce-guide §6)
+- `Source/source/Limiter.h`, from the guide: after Vol and before the meters, SAMPLING's output source and Rec WAV. Only over 0 dBFS; 3 ms
+  of delay, on or off, told to the host.
+- Parameter `limiter` (the last one, on by default), saved in the sessions and in the plugin's state. A session without it opens with it on,
+  the presets too. Row `Limiter` in SETTINGS; an amber badge says how much it takes off, the most of the last second.
+- The tests of the presets' level turn it off, or they would always pass.
 
 ## Code review (2026-12-19)
 - Checked with ASan + UBSan and TSan builds of SlicerTest (see CLAUDE.md, Build & test).

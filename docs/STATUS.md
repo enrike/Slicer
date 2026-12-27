@@ -57,11 +57,16 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: 153b2d7**: read up to there. Slicer has all of it.
+- **Guide: b525031**: read up to there. Still missing in Slicer, for a second batch (not started, ask the owner first): a waiting plugin state is
+  kept until it is applied (`snippets/TimedMessageLock.h`), a recording ends when the sample rate changes, the sampler's Waiting to Recording
+  change is atomic and a held `R` counts once, CI `concurrency` and a full build before the tag, whether Esc clears the selection, NaN in a gliding
+  parameter. For the owner to decide: a right-button menu on the layers, a built-in sound for the first start.
+- **First batch** (owner, 2026-12-27), branch `common-batch-1`, not pushed yet: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
+  limiter, the system's sound card on Linux. See DECISIONS.
 - **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".
 - **Merged in PR #46** (2026-12-25; the owner tried the build: "todo ok"): the common session code, errors in red, the four presets, round thumbs in Pitch
   Range, sliders pixel by pixel, the seven more scales, the guide's look, Region and `FoldHead`.
-- **Background image with the guide's `BackImage.h`**: done, branch `after-pr46` (pushed, not tried by the owner yet). Nothing else is pending.
+- **Background image with the guide's `BackImage.h`**: merged in PR #47, tried by the owner.
 - **v0.4.2 is not published**: only when the owner asks. For its Release notes: `Scale` automation recorded in a DAW may change scale.
 - **Cards that fold + SESSIONS and SETTINGS split** (owner, 2026-12-24; guide §3, first in Circles),
   merged in PR #43, not released yet: see DECISIONS.

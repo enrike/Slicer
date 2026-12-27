@@ -91,8 +91,8 @@ private:
     ui::TextItem masterDbLbl { ui::mono (10.0f), ui::slate700, juce::Justification::centredRight };
     ui::StyledButton recBtn { "Rec WAV", ui::StyledButton::normal() };
     ui::StyledButton helpBtn { "Help", ui::StyledButton::normal() };
-    ui::StyledButton panelBtn { "Hide Panel", ui::StyledButton::normal() };
-    ui::StyledButton fullBtn { "Full Screen", ui::StyledButton::normal() };
+    ui::StyledButton panelBtn { {}, ui::StyledButton::normal() };
+    ui::StyledButton fullBtn { {}, ui::StyledButton::normal() };
     ui::StyledButton exitFullBtn { "Exit Full Screen", ui::StyledButton::normal() };
     juce::Rectangle<int> masterGroupBounds, titleArea, hintsArea;
 

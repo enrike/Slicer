@@ -139,8 +139,11 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
   "new session" starts from scratch: it removes the loaded samples and goes back to the default settings.
 * The standalone "Options" menu only has the audio/MIDI settings (custom `Source/StandaloneApp.cpp`); saving,
   loading and resetting is done in the SESSIONS and SETTINGS cards.
-* On Linux the standalone app uses JACK (also PipeWire's JACK) the first time it finds a JACK server running, so it
-  shows up as one client with its inputs and outputs; a device chosen later in Audio/MIDI Settings always wins.
+* On Linux the standalone app uses JACK (also PipeWire's JACK) when a JACK server is running, so it
+  shows up as one client with its inputs and outputs. It follows the system's default sound card until you choose
+  another in Audio/MIDI Settings; that one always wins.
+* A limiter at the output (SETTINGS, on by default) turns the volume down when the sound goes over 0 dB, so that it
+  does not distort. Sessions keep its switch (`limiter`), which the web version ignores.
 * Sampling (not in the web version): the standalone app opens the sound card's inputs for it; as a plugin the
   input bus starts disabled and the host may enable it (the AU has none). The input is never sent to the output.
 * Stopping does a 30 ms fade-out (the web version cuts dry).
