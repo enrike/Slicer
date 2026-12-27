@@ -257,7 +257,7 @@ behave the same. Add a line whenever something new is decided.
   can fail (e.g. +35..+36 has no room for any number), as the ticks already did.
 
 ## A sound inside the app (guide §4; owner, 2026-12-27)
-- `Resources/snake.flac`, chosen by the owner: 12.83 s, stereo, 719 KB, as it came. A new processor has it in the library, stopped, so the
+- `Resources/snake.flac`, chosen by the owner, who confirmed that it may be distributed: 12.83 s, stereo, 719 KB, as it came. A new processor has it in the library, stopped, so the
   first Play sounds. Deleted, or after "new session", it does not come back; a state or a project without it does not get it.
 - In the sessions its path is `builtin:snake` and its name `snake`. The web app ignores it; an older Slicer says that it is missing.
 - In the tests `SlicerAudioProcessor::startWithSound` is false, except in "Sound inside".
