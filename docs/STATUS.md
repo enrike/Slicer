@@ -5,6 +5,8 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 ## Where things are (2026-12-24)
 
 - The repository is now **enrike/Slicer** (renamed from `enrike/slicer`; GitHub redirects the old name).
+- **v0.4.2 is ready to tag** (2026-12-27): merged from `release-0.4.2`; full build run 52125639565 passed on the three platforms, with the
+  tests and pluginval. The owner creates the tag and pastes the notes; then write here the tag's run.
 - Latest release: **v0.4.1** (https://github.com/enrike/Slicer/releases/tag/v0.4.1, tag `v0.4.1` = 0d92595,
   tag build run 50748667170: the three platforms and the Release job passed on the first attempt; zips
   `Slicer-v0.4.1-{Linux,macOS,Windows}.zip` uploaded): the **code review** (PR #29): Rec WAV 24-bit stereo + try-lock;
@@ -57,7 +59,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: b525031**: read up to there. No right-button menu on the layers
+- **Guide: 9a931fa**: read up to there. No right-button menu on the layers
   (the guide session says that the owner decided it there, 2026-12-27).
 - **Second batch** (owner, 2026-12-27), tried by the owner and merged from `common-batch-2`: recordings end when the sample rate changes, held keys count once,
   the waiting plugin state is kept until it is applied, NaN from a host, CI `concurrency`, Esc clears the selection; and the sound inside the app (`snake`). See DECISIONS.
