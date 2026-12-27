@@ -39,7 +39,8 @@ behave the same. Add a line whenever something new is decided.
 - The app reopens with the state it was closed with (settings file).
 
 - **Full screen** (shared rule, owner, 2026-12-24; ixi-juce-guide §3): only the field. The last button of the bar
-  (hidden when the bar has no room), V or F11 in and out; Esc cancels a drag or closes Help first, then leaves, and never
+  (hidden when the bar has no room), V or F11 in and out; Esc: each press does the first that applies: cancels a drag, closes Help,
+  leaves full screen, clears the selection of boxes (owner, 2026-12-27; `escapePressed`), and held down only the first; it never
   stops the sound; "Exit Full Screen" at the top right while the pointer is within 60 px of the top. Never saved. C does
   nothing meanwhile. In a plugin the field fills the plugin's window.
   - Standalone: `Desktop::setKioskModeComponent` on the window. On Linux that only sets the size, so the window manager is

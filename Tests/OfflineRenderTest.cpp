@@ -2044,6 +2044,24 @@ int main (int argc, char** argv)
             const bool stillFull = field->getBounds() == ed->getLocalBounds();
             ed->keyPressed (esc);
             check (stillFull && field->getBounds() == normal && visible() == controls, "Esc closes Help first, then leaves full screen");
+            // Esc then clears the selection, one thing with each press
+            auto& box = proc->boxes[2];
+            const float bx = box.x, by = box.y;
+            box.x = 0.3f;
+            box.y = 0.5f;
+            const float at = 0.3f * (float) field->getWidth();
+            field->mouseDown (mouseAt (*field, at, at));
+            const int whileDown = field->getNumSelected();
+            ed->keyPressed (esc);
+            const bool kept = field->getNumSelected() == whileDown && ! field->isInteracting();
+            field->mouseUp (mouseAt (*field, at, at));
+            ed->keyPressed (v);
+            ed->keyPressed (esc);
+            const bool keptToo = field->getNumSelected() == whileDown && field->getBounds() == normal;
+            const bool cleared = ed->keyPressed (esc) && field->getNumSelected() == 0;
+            check (whileDown == 1 && kept && keptToo && cleared && ! ed->keyPressed (esc), "Esc cancels the drag, then leaves full screen, then clears the selection, then nothing");
+            box.x = bx;
+            box.y = by;
             check (wasPlaying && proc->isPlaying(), "Esc does not stop the sound");
             ed->keyPressed (f11);
             const bool in = field->getBounds() == ed->getLocalBounds();

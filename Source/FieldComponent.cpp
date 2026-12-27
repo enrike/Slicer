@@ -84,6 +84,13 @@ void FieldComponent::pruneSelection (int layerCount)
         it = (*it >= layerCount) ? selected.erase (it) : std::next (it);
 }
 
+bool FieldComponent::clearSelection()
+{
+    const bool any = ! selected.empty();
+    selected.clear();
+    return any;
+}
+
 void FieldComponent::cancelInteraction()
 {
     marquee.reset();

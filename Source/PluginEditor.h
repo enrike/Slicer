@@ -103,6 +103,8 @@ private:
     bool full = false;                            // full screen: only the field. Never saved
     std::vector<juce::KeyPress> heldKeys;         // Space, R, V and F11 while they are held: their auto-repeat must not toggle
     bool isRepeat (const juce::KeyPress&);
+    bool escapePressed();
+    double lastModalMs = -1000.0;                 // a menu or dialog was open: the Esc that closes it does nothing else
     bool maximiseButtonRequested = false;
     bool windowMaximised = false;                 // our own record: the window manager may lose JUCE's
     juce::Rectangle<int> windowRestoreBounds;     // size to go back to when un-maximising

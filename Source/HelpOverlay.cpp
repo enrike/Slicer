@@ -105,7 +105,7 @@ std::vector<Block> helpBlocks()
         { Kind::kv, "C", "Show / hide right panel" },
         { Kind::kv, "V / F11", "Full screen: only the field" },
         { Kind::kv, "H / ?", "This help" },
-        { Kind::kv, "Esc", "Close help / leave full screen" },
+        { Kind::kv, "Esc", "Cancel a drag / close help / leave full screen / clear the selection, one at a time" },
         { Kind::about, "Slicer is free software released under the **GNU GPL** license (version 3 or later)." },
         { Kind::about, "Made by **www.ixi-audio.net** for its **25th anniversary**." },
         { Kind::about, "*This program is dedicated to the memory of Gordon Davies.*" },

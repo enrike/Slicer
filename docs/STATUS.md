@@ -57,10 +57,10 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: b525031**: read up to there. For the owner to decide: whether Esc clears the selection. No right-button menu on the layers
+- **Guide: b525031**: read up to there. No right-button menu on the layers
   (the guide session says that the owner decided it there, 2026-12-27).
 - **Second batch** (owner, 2026-12-27), branch `common-batch-2`, pushed for the owner to try: recordings end when the sample rate changes, held keys count once,
-  the waiting plugin state is kept until it is applied, NaN from a host, CI `concurrency`; and the sound inside the app (`snake`). See DECISIONS.
+  the waiting plugin state is kept until it is applied, NaN from a host, CI `concurrency`, Esc clears the selection; and the sound inside the app (`snake`). See DECISIONS.
 - **First batch** (owner, 2026-12-27), merged in PR #48, tried by the owner: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
   limiter, the system's sound card on Linux. See DECISIONS.
 - **Errors in red** (guide §3, `Toast.h`): merged; see DECISIONS "Look".

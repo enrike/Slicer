@@ -47,6 +47,8 @@ public:
     void cancelInteraction();
     bool isInteracting() const { return drag.has_value() || marquee.has_value(); }
     void pruneSelection (int layerCount);
+    bool clearSelection();                        // false: nothing was selected
+    int getNumSelected() const { return (int) selected.size(); }
 
 private:
     struct Hit { char kind = 0; int index = -1; };   // kind: 'n' node, 'b' box, 0 none
