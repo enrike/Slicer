@@ -90,6 +90,7 @@ behave the same. Add a line whenever something new is decided.
 - Selection mark (common rule, ixi-juce-guide §3): a frame separate from the box, never its own border:
   1 px blue #2563eb 3 px outside the 10 px box, 1 px white just inside it; the same for one or many; selected
   boxes are drawn on top. Slicer keeps the muted fade on the frame too.
+- The White, Black and Grey nodes are 13 px, a little bigger than the 10 px layer boxes (owner, 2026-12-30).
 - **Not used in Slicer** (owner, 2026-12-21): the guide's rules for items tied to sounds (ixi-juce-guide §3 / §12,
   from SpinDrum: item context menu, copying a sound with a right-button drag, audio files dropped on an item).
   Slicer's layers have no sound of their own: all of them play slices of the one active sample, and Reverse is
@@ -102,10 +103,16 @@ behave the same. Add a line whenever something new is decided.
   SETTINGS (before, SETTINGS & SESSIONS was one card). A click anywhere on the title line, meter and badges included, opens or
   closes the card. Closed, SAMPLING keeps its meter and state, SESSIONS a badge with the session's name, SETTINGS one with the
   scale or the grid (none when Off). First time: only SETTINGS open; then plugin state (`openSampling`, `openSessions`,
-  `openSettings`), not sessions; `reset to default` and `new session` leave them alone. A card opened by a click is scrolled into view.
+  `openSettings`), not sessions. A card opened by a click is scrolled into view.
   The compact spacing is chosen as if every card were open, so that opening one does not move the others' rows. With the three
   open, or SAMPLING and SETTINGS (since the Image row), the panel scrolls at 1280 x 780; with either alone it fits, SETTINGS also with an
   image (SlicerTest checks it).
+- **Cards that move, and all of them fold** (owner, 29 Dec 2026; ixi-juce-guide §3): the guide's `ui/CardStack.h`, without changes. Every card has its
+  function in `InspectorPanel.cpp` (`layOutSamples`...). Their names (`kCardNames`) are in the saved state: never change them. Closed, SAMPLES
+  tells the active sample, and LAYERS & MOVEMENT keeps its Layers menu, which works there too. The order (`cardOrder`) and what is open are plugin
+  state, not sessions; `reset to default` brings both back, `new session` leaves them.
+- **A menu that is switched off while it has the keyboard** left every key dead: choose a Source, press R, and R could not stop it (seen in v0.4.2
+  with real keys). `ixi::ui::enableMenu`, for Source and Scale.
 - **Background image** (shared rule from Circles, owner, 2026-12-24; ixi-juce-guide §3): SETTINGS, under Background: `Image`
   [Load Image / file name][x]; with an image, `Amount` (35 %) and `Fit` (Stretch / Crop). PNG or JPG, also dropped on the window
   (audio as before). Under everything in the field; never touches the sound. `Source/FieldImage.*`:
@@ -169,6 +176,10 @@ behave the same. Add a line whenever something new is decided.
   chosen files. new session = no samples + defaults; reset = defaults, keeps samples.
 - Switching sessions never starts or stops playback (new samples load while the old one
   plays, then the library is swapped).
+
+- **Layer colours** (owner, 2026-12-30): each box of a session has its `color` (`#rrggbb`), so a session comes back with the same colours, also in
+  the plugin state. Without it (presets, older sessions) they are random, as when the number of layers changes, `new session` and
+  `reset to default`. The web app ignores the key.
 
 ## Pitfalls already hit
 - `if (auto* a = juce::JSON::parse (...).getArray())` dangles: keep the var in a local.

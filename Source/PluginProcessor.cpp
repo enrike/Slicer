@@ -34,6 +34,20 @@ const NodePos kInitNodes[3] = { { .38f, .15f }, { .25f, .83f }, { .50f, .50f } }
 
 float rnd (juce::Random& r) { return r.nextFloat() * 2.0f - 1.0f; }
 
+juce::String toHex (juce::Colour c) { return "#" + c.toDisplayString (false).toLowerCase(); }
+
+/** "#rrggbb" or "#rgb"; anything else leaves `c` as it is and returns false. */
+bool fromHex (const juce::var& v, juce::Colour& c)
+{
+    if (! v.isString()) return false;
+    auto hex = v.toString().trim().toLowerCase().removeCharacters ("#");
+    if (hex.length() == 3)
+        hex = juce::String::charToString (hex[0]) + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    if (hex.length() != 6 || ! hex.containsOnly ("0123456789abcdef")) return false;
+    c = juce::Colour ((juce::uint32) (0xff000000u | (juce::uint32) hex.getHexValue32()));
+    return true;
+}
+
 /** Port of randRGB(): saturated colours away from white, black and grey. */
 juce::Colour randomLayerColour (juce::Random& r)
 {
@@ -301,6 +315,7 @@ void SlicerAudioProcessor::regenerateLayerColours()
     ui.layerColours.clear();
     for (int i = 0; i < kMaxLayers; ++i)
         ui.layerColours.push_back (randomLayerColour (r));
+    coloursVersion = layoutVersion.load();
 }
 
 void SlicerAudioProcessor::toggleMute (int layer)
@@ -1054,6 +1069,7 @@ juce::var SlicerAudioProcessor::snapshotSession() const
         var o = obj();
         set (o, "x", b.x.load()); set (o, "y", b.y.load()); set (o, "m", isMuted (i));
         set (o, "vx", b.vx.load()); set (o, "vy", b.vy.load());
+        if ((size_t) i < ui.layerColours.size()) set (o, "color", toHex (ui.layerColours[(size_t) i]));   // native-only
         bx.add (o);
     }
     set (s, "boxes", bx);
@@ -1093,7 +1109,7 @@ juce::var SlicerAudioProcessor::snapshotSession() const
     set (s, "master", dbToGain (db));
     set (s, "masterDb", db);
     set (s, "limiter", getParam ("limiter") > 0.5f);              // native-only
-    set (s, "bgColor", "#" + ui.background.toDisplayString (false).toLowerCase());
+    set (s, "bgColor", toHex (ui.background));
     const auto mpNow = getModelParams();
     static const char* gridIds[] = { "off", "cents", "scale", "harmonic" };
     set (s, "snapGrid", mpNow.grid == PitchGrid::Cents);          // the web app's cent snap
@@ -1203,17 +1219,12 @@ bool SlicerAudioProcessor::applySession (const juce::var& o, const juce::File& s
     if (isNumber (o["masterDb"]))     setParam ("masterDb", (float) clampv ((double) o["masterDb"], -60.0, 6.0));
     else if (isNumber (o["master"]))  setParam ("masterDb", gainToDb ((float) (double) o["master"]));
 
-    if (o["bgColor"].isString())
-    {
-        auto hex = o["bgColor"].toString().trim().toLowerCase().removeCharacters ("#");
-        if (hex.length() == 3)
-            hex = juce::String::charToString (hex[0]) + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
-        if (hex.length() == 6 && hex.containsOnly ("0123456789abcdef"))
-            ui.background = juce::Colour ((juce::uint32) (0xff000000u | (juce::uint32) hex.getHexValue32()));
-    }
+    fromHex (o["bgColor"], ui.background);
     if (o["guides"].isBool()) ui.guides = (bool) o["guides"];
 
-    regenerateLayerColours();
+    regenerateLayerColours();             // for the layers without a colour: presets and older sessions
+    for (int i = 0; i < std::min (boxArr->size(), kMaxLayers); ++i)
+        fromHex (boxArr->getReference (i)["color"], ui.layerColours[(size_t) i]);
     requestRestart();
     applySessionSamples (o, sessionFile);
 
@@ -1461,7 +1472,7 @@ void SlicerAudioProcessor::checkSamplerLimit()
 
 //==============================================================================
 // Plugin state = session JSON + sample library file paths
-static const char* const kFoldIds[] = { "openSampling", "openSessions", "openSettings" };   // FoldCard order
+static const char* const kFoldIds[] = { "openSamples", "openLayers", "openSampling", "openSessions", "openSettings" };   // FoldCard order
 
 void SlicerAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
@@ -1500,6 +1511,7 @@ void SlicerAudioProcessor::writeState (juce::MemoryBlock& destData)
     state.setProperty ("recMakeActive", recMakeActive, nullptr);
     for (int i = 0; i < kNumFoldCards; ++i)
         state.setProperty (kFoldIds[i], cardOpen[(size_t) i], nullptr);
+    if (! cardOrder.isEmpty()) state.setProperty ("cardOrder", cardOrder.joinIntoString (","), nullptr);
 
     store.toState (state);
 
@@ -1580,7 +1592,8 @@ void SlicerAudioProcessor::readState (const void* data, int sizeInBytes)
                                                                                slicer::kRecGainDefaultDb[i]));
     recMakeActive = (bool) state.getProperty ("recMakeActive", true);
     for (int i = 0; i < kNumFoldCards; ++i)
-        cardOpen[(size_t) i] = (bool) state.getProperty (kFoldIds[i], i == kSettingsCard);
+        cardOpen[(size_t) i] = (bool) state.getProperty (kFoldIds[i], kFirstOpen[(size_t) i]);
+    cardOrder = juce::StringArray::fromTokens (state.getProperty ("cardOrder").toString(), ",", {});
     ++samplerVersion;
 
     if (state.hasProperty ("sessions"))

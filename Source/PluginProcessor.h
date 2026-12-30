@@ -158,6 +158,7 @@ public:
     void takeNewImage();              // message thread: shows the image that was read, if any (the async update calls it)
 
     void regenerateLayerColours();
+    int coloursVersion = -1;                            // the layoutVersion that the layer colours are of
     float nodeVel[3][2] {};                             // kept only for session compatibility
 
     //==============================================================================
@@ -246,8 +247,12 @@ public:
     juce::File nextRecordingFile() const;
     juce::File recordingsDir;                           // tests: overrides ~/Music/Slicer/recordings
     bool recMakeActive = true;                          // "Make it the active sample"; off = only added to the list
-    enum FoldCard { kSamplingCard, kSessionsCard, kSettingsCard, kNumFoldCards };
-    std::array<bool, kNumFoldCards> cardOpen { false, false, true };   // side panel cards that fold: plugin state, not sessions
+    // the cards of the side panel (ixi-juce-guide §3): plugin state, not sessions. Message thread
+    enum FoldCard { kSamplesCard, kLayersCard, kSamplingCard, kSessionsCard, kSettingsCard, kNumFoldCards };
+    static constexpr const char* kCardNames[kNumFoldCards] = { "samples", "layers", "sampling", "sessions", "settings" };   // in the saved order: never change them
+    static constexpr std::array<bool, kNumFoldCards> kFirstOpen { true, true, false, false, true };
+    std::array<bool, kNumFoldCards> cardOpen = kFirstOpen;
+    juce::StringArray cardOrder;                        // empty: the order of the app
     std::atomic<int> samplerVersion { 0 };              // bumped when the source / threshold / state change
 
     //==============================================================================
