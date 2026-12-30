@@ -2,12 +2,14 @@
 
 Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.md.
 
-## Where things are (2026-12-24)
+## Where things are (2026-12-30)
 
 - **Web version** (2026-12-30, branch `web-version`, asked by the owner, merged in PR #51): `web/index.html` with its tests in `web/test/`; decisions and
-  what is not checked, in `docs/WEB.md`. Nothing of the app changed. Brought up to v0.5.0 (layer colours in the sessions, node size, limiter), merged from `web-0.5.0`. Not tried on Safari, Firefox or a real tablet.
+  what is not checked, in `docs/WEB.md`. Nothing of the app changed. Brought up to v0.5.0 (PR #53), limiter always on without a switch (PR #54), welcome card (PR #55). Not published on any web site. Not tried on Safari, Firefox or a real tablet.
 - The repository is now **enrike/Slicer** (renamed from `enrike/slicer`; GitHub redirects the old name).
-- Latest release: **v0.4.2** (2026-12-27, https://github.com/enrike/Slicer/releases/tag/v0.4.2, tag `v0.4.2` = 4a392e9, tag build run
+- Latest release: **v0.5.0** (2026-12-30, https://github.com/enrike/Slicer/releases/tag/v0.5.0, tag `v0.5.0` = 366230e, tag build run
+  52732981292: macOS found no runner twice, passed at the third attempt): the third batch (PR #52). Not tried by hand in it: macOS, Windows, a real DAW.
+- Before: **v0.4.2** (2026-12-27, https://github.com/enrike/Slicer/releases/tag/v0.4.2, tag `v0.4.2` = 4a392e9, tag build run
   52129182164): everything merged since v0.4.1 (PR #36 to #49). Not tried by hand in it: macOS, Windows, a real DAW.
 - Before: **v0.4.1** (https://github.com/enrike/Slicer/releases/tag/v0.4.1, tag `v0.4.1` = 0d92595,
   tag build run 50748667170: the three platforms and the Release job passed on the first attempt; zips
@@ -61,10 +63,10 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   and the loader may already have finished).
 - **Background image** (owner, 2026-12-24; guide §3, first in Circles), tried by the owner in a Linux build and merged in
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
-- **Guide: a1e648b**: read up to there. No right-button menu on the layers
+- **Guide: a360b71**: read up to there (since a1e648b, only the web versions: both rules are in `web/index.html`). No right-button menu on the layers
   (the guide session says that the owner decided it there, 2026-12-27).
 - **Third batch** (owner, 2026-12-30), tried by the owner and merged from `common-batch-3`: SYNC rows 36 to 40 (cards that move and fold, `Limiter.h`, `IxiUiKit.h` with
-  `enableMenu`, `SessionStore.h`, the text of the Release), and sessions keep the layer colours (owner). Next version: v0.5.0, not released yet.
+  `enableMenu`, `SessionStore.h`, the text of the Release), and sessions keep the layer colours (owner). Released in v0.5.0.
 - **Second batch** (owner, 2026-12-27), tried by the owner and merged from `common-batch-2`: recordings end when the sample rate changes, held keys count once,
   the waiting plugin state is kept until it is applied, NaN from a host, CI `concurrency`, Esc clears the selection; and the sound inside the app (`snake`). See DECISIONS.
 - **First batch** (owner, 2026-12-27), merged in PR #48, tried by the owner: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
