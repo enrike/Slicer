@@ -158,6 +158,7 @@ public:
     void takeNewImage();              // message thread: shows the image that was read, if any (the async update calls it)
 
     void regenerateLayerColours();
+    int coloursVersion = -1;                            // the layoutVersion that the layer colours are of
     float nodeVel[3][2] {};                             // kept only for session compatibility
 
     //==============================================================================

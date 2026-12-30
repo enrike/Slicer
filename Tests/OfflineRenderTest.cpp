@@ -670,6 +670,39 @@ static void testSoundInside (const juce::File& outDir)
     }
 }
 
+/** Sessions keep the colour of each layer, with the editor open too (it gives new ones when the number of layers changes). */
+static void testLayerColours()
+{
+    std::cout << "Layer colours" << std::endl;
+    SlicerAudioProcessor p, q;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+    ed->addToDesktop (0);
+    ed->setVisible (true);
+    waitFor ([] { return false; }, 150);
+    p.setParam ("layers", 5.0f);
+    const auto want = p.ui.layerColours;
+    auto same = [&] (const SlicerAudioProcessor& x) { for (size_t i = 0; i < 5; ++i) if (x.ui.layerColours[i] != want[i]) return false; return x.getLayerCount() == 5; };
+    auto session = juce::JSON::parse (juce::JSON::toString (p.snapshotSession()));
+    q.applySession (session);
+    waitFor ([] { return false; }, 150);
+    check (same (q), "a session brings back the colours of its layers, with the window open");
+    juce::MemoryBlock st;
+    p.getStateInformation (st);
+    SlicerAudioProcessor r;
+    r.setStateInformation (st.getData(), (int) st.getSize());
+    check (same (r), "... and so does the state");
+
+    q.setParam ("layers", 8.0f);
+    waitFor ([] { return false; }, 150);
+    check (q.ui.layerColours != want && q.ui.layerColours.size() == slicer::kMaxLayers, "another number of layers: new colours");
+    for (auto& b : *session["boxes"].getArray()) b.getDynamicObject()->removeProperty ("color");
+    session["boxes"][1].getDynamicObject()->setProperty ("color", "red?");
+    session["boxes"][2].getDynamicObject()->setProperty ("color", "#0f8");
+    q.applySession (session);
+    waitFor ([] { return false; }, 150);
+    check (q.ui.layerColours[0] != want[0] && q.ui.layerColours[1].isOpaque() && q.ui.layerColours[2] == juce::Colour (0xff00ff88), "a session without them, or with a wrong one, gets random ones");
+}
+
 /** "reset to default" brings back the order of the cards and what is open the first time; "new session" does not. */
 static void testResetCards()
 {
@@ -1246,6 +1279,7 @@ int main (int argc, char** argv)
     testRecordingsAndNaN (outDir);
     testSoundInside (outDir);
     testResetCards();
+    testLayerColours();
 
     auto proc = std::make_unique<SlicerAudioProcessor>();
     proc->prepareToPlay (48000.0, 512);

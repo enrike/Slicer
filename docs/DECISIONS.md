@@ -176,6 +176,10 @@ behave the same. Add a line whenever something new is decided.
 - Switching sessions never starts or stops playback (new samples load while the old one
   plays, then the library is swapped).
 
+- **Layer colours** (owner, 2026-12-30): each box of a session has its `color` (`#rrggbb`), so a session comes back with the same colours, also in
+  the plugin state. Without it (presets, older sessions) they are random, as when the number of layers changes, `new session` and
+  `reset to default`. The web app ignores the key.
+
 ## Pitfalls already hit
 - `if (auto* a = juce::JSON::parse (...).getArray())` dangles: keep the var in a local.
 - A plain ComboBox does not fire when the selected item is picked again.

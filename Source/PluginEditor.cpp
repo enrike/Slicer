@@ -343,7 +343,7 @@ void SlicerAudioProcessorEditor::timerCallback()
     }
     if (lv != lastLayoutVersion)
     {
-        if (lastLayoutVersion >= 0) proc.regenerateLayerColours();
+        if (proc.coloursVersion != lv) proc.regenerateLayerColours();   // another number of layers; a session brings its own
         lastLayoutVersion = lv;
         field.pruneSelection (proc.getLayerCount());
     }
