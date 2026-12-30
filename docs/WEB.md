@@ -58,6 +58,8 @@ Do not print the whole file. Read it with `cut -c1-300 web/index.html`, or `grep
 - Added because they were cheap: Rec WAV (24-bit), full screen, background colour, Help.
 - `R` does nothing: there is no sampling.
 
+- **The limiter is always on, without a switch** (*owner*, for every web version): a session with it off plays with it on here. Its badge shows, to the left of `reset to default`, only while it turns the output down.
+
 ### Left out
 Plugin and automation, MIDI, SAMPLING, background image, cards that move or fold, sound card choice, sample paths.
 

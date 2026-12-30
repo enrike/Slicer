@@ -147,8 +147,7 @@
       <div class="row"><span>Grid</span><select id="gridSel" style="width:92px"></select><select id="scaleSel" class="grow"></select></div>
       <div class="line"></div>
       <div class="row"><label>Background</label><input id="bg" type="color"><button id="guidesBtn" class="grow"></button></div>
-      <div class="row"><span>Limiter</span><span id="limBadge" class="badge warn" hidden title="The output is being turned down. Lower Vol and it goes"></span><span class="sp"></span><span class="seg" id="limSeg"><button>OFF</button><button>ON</button></span></div>
-      <div class="row"><span class="sp"></span><button id="resetBtn" class="danger">reset to default</button></div>
+      <div class="row"><span id="limBadge" class="badge warn" hidden title="The limiter is turning the output down. Lower Vol and it goes"></span><span class="sp"></span><button id="resetBtn" class="danger">reset to default</button></div>
     </div>
   </aside>
 </div>
@@ -491,7 +490,7 @@ function applySession (o) {
   if (Array.isArray(o.lockNodeAxes)) o.lockNodeAxes.slice(0, 3).forEach((l, i) => { if (l) locks[i] = { x: !! l.x, y: !! l.y }; });
   if (o.clip && isNum(o.clip.start) && isNum(o.clip.end)) { P.clipStart = clamp(o.clip.start, 0, 1 - MIN_SPAN); P.clipEnd = clamp(o.clip.end, P.clipStart + MIN_SPAN, 1); }
   if (o.pitch) { if (isNum(o.pitch.b)) P.pitchB = clamp(Math.round(o.pitch.b), -36, 36); if (isNum(o.pitch.t)) P.pitchT = clamp(Math.round(o.pitch.t), -36, 36); if (typeof o.pitch.micro === 'boolean') P.micro = o.pitch.micro; }
-  bool('reverse'); bool('invertPan'); bool('bounce'); P.limiter = o.limiter !== false;
+  bool('reverse'); bool('invertPan'); bool('bounce');   // the limiter is always on here, whatever the session says
   const g = GRIDS.indexOf(o.pitchGrid), sc = SCALES.findIndex(s => s[0] === o.scale);
   if (g >= 0) P.grid = g; else if (typeof o.snapGrid === 'boolean') P.grid = o.snapGrid ? 1 : 0;
   if (sc >= 0) P.scale = sc;
@@ -690,7 +689,7 @@ function frame (t) {
 let lastMeter = '';
 function meter () {
   const c = $('meter'), g = c.getContext('2d'), w = 110, h = 14, x = v => clamp((20 * Math.log10(Math.max(1e-5, v)) + 48) / 54, 0, 1) * w;
-  const now = performance.now(), lim = now - limAt < 1000 && limDb <= -0.1 ? limDb.toFixed(1) + ' dB' : '', b = $('limBadge'); if (b.textContent !== lim) { b.textContent = lim; b.hidden = ! lim; }
+  const now = performance.now(), lim = now - limAt < 1000 && limDb <= -0.1 ? 'Limiter ' + limDb.toFixed(1) + ' dB' : '', b = $('limBadge'); if (b.textContent !== lim) { b.textContent = lim; b.hidden = ! lim; }
   if (rec && ! rec.ending) { const s = Math.floor((now - rec.t0) / 1000), txt = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if ($('recBtn').textContent !== txt) $('recBtn').textContent = txt; }
   const key = [peak, held].flat().map(v => x(v).toFixed(1)).join(); peak[0] *= 0.93; peak[1] *= 0.93; if (key === lastMeter) return; lastMeter = key;
   if (c.width !== w * 2) { c.width = w * 2; c.height = h * 2; } g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = '#e2e8f0'; g.fillRect(0, 0, w, h);
@@ -701,7 +700,7 @@ $('meter').onclick = () => { held[0] = held[1] = 0; };
 // ---------------------------------------------------------------- the panel
 const seg = (id, get, set) => { const [a, b] = $(id).children; a.onclick = () => { set(false); changed(); }; b.onclick = () => { set(true); changed(); };
   return () => { const v = get(); a.className = 'any' === a.className.split(' ')[0] ? 'any' + (v ? '' : ' sel hot') : v ? '' : 'sel'; b.className = v ? 'sel hot' : ''; }; };
-const segs = [seg('revSeg', () => P.reverse, v => { P.reverse = v; }), seg('invSeg', () => P.invertPan, v => { P.invertPan = v; }), seg('bounceSeg', () => P.bounce, v => { P.bounce = v; }), seg('limSeg', () => P.limiter, v => { P.limiter = v; })];
+const segs = [seg('revSeg', () => P.reverse, v => { P.reverse = v; }), seg('invSeg', () => P.invertPan, v => { P.invertPan = v; }), seg('bounceSeg', () => P.bounce, v => { P.bounce = v; })];
 const opts = (el, list, value) => { const key = JSON.stringify(list); if (el._key !== key) { el._key = key; el.replaceChildren(...list.map(([v, t, d]) => { const o = new Option(t, v); o.disabled = !! d; return o; })); } el.value = value; };
 const signed = (v, d) => { const r = +v.toFixed(d); return (r > 0 ? '+' : '') + (r || 0).toFixed(d); };
 function readouts () {
