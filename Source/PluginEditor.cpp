@@ -458,6 +458,7 @@ bool SlicerAudioProcessorEditor::escapePressed()
 {
     if (isRepeat (juce::KeyPress (juce::KeyPress::escapeKey))) return true;   // held: it does not go on to the next one
     if (field.isInteracting())                                          { field.cancelInteraction(); return true; }
+    if (sidePanel.cancelDrag())                                         return true;
     if (juce::Desktop::getInstance().getMainMouseSource().isDragging()) return true;   // a slider or a button in use
     if (help.isVisible())                                               { closeHelp(); return true; }
     if (full)                                                           { setFull (false); return true; }
@@ -525,6 +526,7 @@ void SlicerAudioProcessorEditor::toggleGuides()
 
 void SlicerAudioProcessorEditor::showPanel (bool v)
 {
+    sidePanel.cancelDrag();
     panelVisible = v;
     setPanelButton (panelBtn, v);
     resized();
@@ -544,6 +546,7 @@ void SlicerAudioProcessorEditor::setFull (bool v)
 {
     if (v == full) return;
     field.cancelInteraction();
+    sidePanel.cancelDrag();
     full = v;
     resized();
     if (proc.wrapperType == juce::AudioProcessor::wrapperType_Standalone) setWindowFullScreen (v);
@@ -716,6 +719,8 @@ void SlicerAudioProcessorEditor::removeSession (int index)
 void SlicerAudioProcessorEditor::resetToDefault()
 {
     proc.resetToDefaults();
+    proc.cardOpen = SlicerAudioProcessor::kFirstOpen;   // the panel too; "new session" leaves it as it is
+    proc.cardOrder.clear();
     status ("Back to the default settings.");
 }
 

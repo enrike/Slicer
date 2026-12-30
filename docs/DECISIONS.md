@@ -102,10 +102,16 @@ behave the same. Add a line whenever something new is decided.
   SETTINGS (before, SETTINGS & SESSIONS was one card). A click anywhere on the title line, meter and badges included, opens or
   closes the card. Closed, SAMPLING keeps its meter and state, SESSIONS a badge with the session's name, SETTINGS one with the
   scale or the grid (none when Off). First time: only SETTINGS open; then plugin state (`openSampling`, `openSessions`,
-  `openSettings`), not sessions; `reset to default` and `new session` leave them alone. A card opened by a click is scrolled into view.
+  `openSettings`), not sessions. A card opened by a click is scrolled into view.
   The compact spacing is chosen as if every card were open, so that opening one does not move the others' rows. With the three
   open, or SAMPLING and SETTINGS (since the Image row), the panel scrolls at 1280 x 780; with either alone it fits, SETTINGS also with an
   image (SlicerTest checks it).
+- **Cards that move, and all of them fold** (owner, 29 Dec 2026; ixi-juce-guide §3): the guide's `ui/CardStack.h`, without changes. Every card has its
+  function in `InspectorPanel.cpp` (`layOutSamples`...). Their names (`kCardNames`) are in the saved state: never change them. Closed, SAMPLES
+  tells the active sample, and LAYERS & MOVEMENT keeps its Layers menu, which works there too. The order (`cardOrder`) and what is open are plugin
+  state, not sessions; `reset to default` brings both back, `new session` leaves them.
+- **A menu that is switched off while it has the keyboard** left every key dead: choose a Source, press R, and R could not stop it (seen in v0.4.2
+  with real keys). `ixi::ui::enableMenu`, for Source and Scale.
 - **Background image** (shared rule from Circles, owner, 2026-12-24; ixi-juce-guide §3): SETTINGS, under Background: `Image`
   [Load Image / file name][x]; with an image, `Amount` (35 %) and `Fit` (Stretch / Crop). PNG or JPG, also dropped on the window
   (audio as before). Under everything in the field; never touches the sound. `Source/FieldImage.*`:

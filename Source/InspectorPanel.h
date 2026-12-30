@@ -22,6 +22,7 @@
 
 #include "UiKit.h"
 #include "Widgets.h"
+#include "ui/CardStack.h"
 
 /** Right-hand inspector panel (the <aside> of the web version). */
 class InspectorPanel : public juce::Component
@@ -46,6 +47,9 @@ public:
     void tickSampler();
     /** True when every card fits in the panel's height (no scroll bar). */
     bool fitsWithoutScrolling() const;
+    /** Lets go the card that is being moved. False: there was none. */
+    bool cancelDrag();
+    ixi::ui::CardStack& getCards();                       // tests
 
     void paint (juce::Graphics&) override;
     void resized() override;

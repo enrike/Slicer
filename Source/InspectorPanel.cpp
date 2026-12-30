@@ -122,7 +122,7 @@ public:
           boxSpeedAttachment (p.apvts, "boxSpeed", boxSpeed)
     {
         for (auto* c : std::initializer_list<juce::Component*> {
-                 &hSamples, &rateBadge, &libraryCount, &durBadge, &sampleLbl, &sampleCombo, &loadBtn, &deleteBtn, &deleteAllBtn,
+                 &hSamples, &rateBadge, &libraryCount, &durBadge, &sampleBadge, &sampleLbl, &sampleCombo, &loadBtn, &deleteBtn, &deleteAllBtn,
                  &region,
                  &revLbl, &revSeg, &invLbl, &invSeg,
                  &hLayers, &layersLbl, &layersCombo, &bounceBadge, &bounceSeg,
@@ -265,18 +265,31 @@ public:
         boxSpeedVal.setFont (mono (10.0f));
 
         // ---- cards that fold ----
-        const char* cardNames[] = { "SAMPLING", "SESSIONS", "SETTINGS" };
+        const char* titles[] = { "SAMPLES", "LAYERS & MOVEMENT", "SAMPLING", "SESSIONS", "SETTINGS" };   // for the tests
         for (int i = 0; i < Proc::kNumFoldCards; ++i)
         {
-            foldHeads[i]->setName (cardNames[i]);
-            foldHeads[i]->onToggle = [this, i]
-            {
-                auto& open = proc.cardOpen[(size_t) i];
-                open = ! open;
-                refresh();
-                if (open && onCardOpened) onCardOpened (foldCards[i]);
-            };
+            foldHeads[i]->setName (titles[i]);
+            foldHeads[i]->onToggle = [this, i] { toggleCard (Proc::kCardNames[i]); };
         }
+        cards.add (Proc::kCardNames[Proc::kSamplesCard], { &sampleLbl, &sampleCombo, &loadBtn, &deleteBtn, &deleteAllBtn, &region, &revLbl, &revSeg, &invLbl, &invSeg },
+                   [this] (juce::Rectangle<int> c) { return layOutSamples (c); });
+        cards.add (Proc::kCardNames[Proc::kLayersCard], { &hRandom, &rndWhite, &rndBlack, &rndGrey, &rndWhiteGrey, &rndBox, &rndAll, &hNodes, &nodeText[0], &nodeText[1], &nodeText[2],
+                     &axisBtn[0][0], &axisBtn[0][1], &axisBtn[1][0], &axisBtn[1][1], &axisBtn[2][0], &axisBtn[2][1], &boxSpeedLbl, &boxSpeed, &boxSpeedVal, &bounceBadge, &bounceSeg },
+                   [this] (juce::Rectangle<int> c) { return layOutLayers (c); });
+        cards.add (Proc::kCardNames[Proc::kSamplingCard], { &recSourceLbl, &recSourceCombo, &recGainLbl, &recGain, &recGainVal, &recStartLbl, &recThreshold,
+                     &recStartVal, &recActiveLbl, &recActiveSeg, &recBtn },
+                   [this] (juce::Rectangle<int> c) { return layOutSampling (c); });
+        cards.add (Proc::kCardNames[Proc::kSessionsCard], { &sessionRow }, [this] (juce::Rectangle<int> c) { return layOutSessions (c); });
+        cards.add (Proc::kCardNames[Proc::kSettingsCard], { &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR, &gridLbl, &gridCombo, &scaleCombo,
+                     &bgLbl, &bgSwatch, &guidesBtn, &imageLbl, &imageBtn, &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg, &limiterLbl, &limiterSeg, &limiterBadge, &resetBtn },
+                   [this] (juce::Rectangle<int> c) { return layOutSettings (c); });
+        cards.onHeight = [this]
+        {
+            proc.cardOrder = cards.getOrder();    // before the layout, which reads it
+            if (onFold) onFold();
+        };
+        cards.onFold   = [this] (const juce::String& name) { toggleCard (name); };
+        for (auto* b : { &rateBadge, &durBadge, &sampleBadge }) hSamples.alsoOn (*b);
         hSampling.setTooltip ("Click to open or close this card. R samples in both cases");
         hSampling.alsoOn (recMeter);
         hSampling.alsoOn (recBadge);
@@ -427,7 +440,6 @@ public:
         refresh();
     }
 
-    /** SAMPLING card: meter (every call), state badge and button (4 times a second; the button blinks). */
     /** How much the limiter takes off: the most of the last second, so that it can be read. */
     void tickLimiter (double now)
     {
@@ -436,10 +448,11 @@ public:
         limiterDb = db;
         limiterAtMs = now;
         if (limiterWorks()) limiterBadge.set (juce::String (db, 1) + " dB", Badge::Tone::warn);
-        limiterBadge.setVisible (limiterWorks() && proc.cardOpen[Proc::kSettingsCard]);
+        limiterBadge.setVisible (limiterWorks());
     }
     bool limiterWorks() const { return limiterDb <= -0.1f; }
 
+    /** SAMPLING card: meter (every call), state badge and button (4 times a second; the button blinks). */
     void tickSampler (bool force = false)
     {
         tickLimiter (juce::Time::getMillisecondCounterHiRes());
@@ -474,7 +487,7 @@ public:
             recBtn.setButtonText (u8 ("\xe2\x97\x8f Sample (R)"));
         }
         const bool active = st != slicer::SampleRecorder::State::Idle;
-        if (recSourceCombo.isEnabled() == active) recSourceCombo.setEnabled (! active);
+        if (recSourceCombo.isEnabled() == active) ixi::ui::enableMenu (recSourceCombo, ! active);   // with R just after using it
         const int bw = recBadge.getIdealWidth();
         if (recBadge.getWidth() != bw && recBadge.getWidth() > 0)
             recBadge.setBounds (recBadge.getRight() - bw, recBadge.getY(), bw, recBadge.getHeight());
@@ -488,7 +501,7 @@ public:
         placeFoldBadges();
     }
 
-    /** What the closed SESSIONS and SETTINGS cards tell: the session's name, the grid (nothing when it is Off). */
+    /** What the closed cards tell: SAMPLES the active sample, SESSIONS the session's name, SETTINGS the grid (nothing when it is Off). */
     void placeFoldBadges()
     {
         auto put = [this] (Badge& b, FoldHead& head, juce::String text, Badge::Tone tone, bool shown)
@@ -502,6 +515,11 @@ public:
             b.setVisible (shown);
         };
         if (hSessions.getWidth() == 0) return;   // not laid out yet
+        const bool samplesOpen = proc.cardOpen[Proc::kSamplesCard];
+        const auto smp = proc.getActiveSample();
+        put (sampleBadge, hSamples, smp != nullptr ? smp->name : juce::String ("No sample"), smp != nullptr ? Badge::Tone::neutral : Badge::Tone::warn, ! samplesOpen);
+        for (auto* c : std::initializer_list<juce::Component*> { &rateBadge, &libraryCount, &durBadge })
+            c->setVisible (samplesOpen);
         put (sessionBadge, hSessions, sessionName, Badge::Tone::neutral, ! proc.cardOpen[Proc::kSessionsCard]);
         const auto mp = proc.getModelParams();
         const bool scale = mp.grid == slicer::PitchGrid::Scale;
@@ -511,6 +529,18 @@ public:
 
     std::function<void()> onFold;                            // a card was opened or closed: lay the panel out again
     std::function<void (juce::Rectangle<int>)> onCardOpened; // by a click: bring it into view
+
+    void toggleCard (const juce::String& name)
+    {
+        for (int i = 0; i < Proc::kNumFoldCards; ++i)
+        {
+            if (name != Proc::kCardNames[i]) continue;
+            auto& open = proc.cardOpen[(size_t) i];
+            open = ! open;
+            refresh();
+            if (open && onCardOpened) onCardOpened (cards.getBounds (name));
+        }
+    }
 
     //==============================================================================
     void refresh()
@@ -533,6 +563,7 @@ public:
             deleteAllBtn.setEnabled (lib.size() > 0);
             deleteBtn.setEnabled (active >= 0);
             if (lib.isEmpty()) { deleteAllBtn.disarm(); deleteBtn.disarm(); }
+            placeFoldBadges();
         }
         const auto smp = proc.getActiveSample();
         if (smp != nullptr) durBadge.set (juce::String (smp->getDurationSeconds(), 2) + "s", Badge::Tone::info, false);
@@ -585,14 +616,14 @@ public:
         {
             if (gridCombo.getSelectedId() != (int) mp.grid + 1) gridCombo.setSelectedId ((int) mp.grid + 1, juce::dontSendNotification);
             if (scaleCombo.getSelectedId() != mp.scale + 1)     scaleCombo.setSelectedId (mp.scale + 1, juce::dontSendNotification);
-            scaleCombo.setEnabled (mp.grid == slicer::PitchGrid::Scale);
+            ixi::ui::enableMenu (scaleCombo, mp.grid == slicer::PitchGrid::Scale);
             if (const auto sig = std::make_pair ((int) mp.grid, mp.scale); sig != lastGridSig) { lastGridSig = sig; placeFoldBadges(); }
         }
         if (const int sv = proc.samplerVersion.load(); sv != lastSamplerVersion)
         {
             lastSamplerVersion = sv;
             recSourceCombo.setSelectedId ((int) proc.recSource() + 1, juce::dontSendNotification);
-            recSourceCombo.setEnabled (! proc.isSamplerActive());
+            ixi::ui::enableMenu (recSourceCombo, ! proc.isSamplerActive());
             const float gain = proc.recGainDb();
             recGain.setDoubleClickReturnValue (true, slicer::kRecGainDefaultDb[(int) proc.recSource()]);
             if (! recGain.isMouseButtonDown()) recGain.setValue (gain, juce::dontSendNotification);
@@ -617,7 +648,12 @@ public:
         fitSeg.setState (proc.ui.imageCrop);
         guidesBtn.setButtonText (proc.ui.guides ? "Hide Guides (G)" : "Show Guides (G)");
         guidesBtn.setStyle (proc.ui.guides ? StyledButton::normal() : StyledButton::active());
-        if ((proc.cardOpen != laidOutOpen || (im != nullptr) != laidOutImage) && onFold) onFold();   // a click, or a restored state
+        if ((proc.cardOpen != laidOutOpen || (im != nullptr) != laidOutImage || proc.cardOrder != cards.getOrder()) && onFold)
+        {
+            cards.cancelDrag();
+            onFold();                             // a click, a restored state or reset to default
+            proc.cardOrder = cards.getOrder();    // without the names that it does not know
+        }
     }
 
     /** The Image button: the name of the file, cut to fit. */
@@ -633,54 +669,99 @@ public:
     //==============================================================================
     using OpenCards = decltype (SlicerAudioProcessor::cardOpen);
 
-    int layout (int width, bool compact, bool apply, const OpenCards& open)
+    /** Places every card for this width, in the user's order, and returns the height of the panel. */
+    int layOut (int width)
     {
-        const bool hasImage = proc.ui.image != nullptr;
-        if (apply) { laidOutOpen = open; laidOutImage = hasImage; }
-        // Compact panel (same reductions as Lauki v0.3.0), so everything fits at the default window size;
-        // "compact" (short windows) tightens it a little more.
-        const int pad = 6;
-        const int cardPadX = kCardPadX, cardPadY = compact ? 5 : 8;
-        const int mt = compact ? 3 : 5, sec = compact ? 5 : 11, gapCards = compact ? 5 : 6;
-        const int rowH = compact ? 20 : 22, smallH = 20, comboH = compact ? 20 : 22, btnH = compact ? 20 : 22, bigBtnH = compact ? 22 : 24;
+        cards.setOrder (proc.cardOrder);
+        return placeCards (width, proc.cardOpen);
+    }
 
-        cards.clear(); seps.clear(); swatches.clear();
-        int y = pad;
-        const int x0 = pad + cardPadX, w = width - 2 * (pad + cardPadX);
-        auto place = [apply] (juce::Component& c, juce::Rectangle<int> r) { if (apply) c.setBounds (r); };
-        auto beginCard = [&] { cards.push_back ({ pad, y, width - 2 * pad, 0 }); y += cardPadY; };
-        auto endCard = [&] { y += cardPadY; cards.back().setBottom (y); y += gapCards; };
-        // title line of a card that folds; returns whether the card is open
-        auto foldHead = [&] (int card)
+    /** With the normal spacing. It depends on nothing but the image rows, so it is measured once for each. */
+    int heightAllOpen (int width)
+    {
+        auto& known = allOpen[proc.ui.image != nullptr ? 1 : 0];
+        if (known == 0)
         {
-            foldHeads[card]->setOpen (open[(size_t) card]);
-            place (*foldHeads[card], { pad, y + 8 - kFoldLine, width - 2 * pad, FoldHead::kHeight });
-            y += 16;
-            return open[(size_t) card];
-        };
-        auto endFold = [&] (int card, std::initializer_list<juce::Component*> body)
-        {
-            endCard();
-            foldCards[card] = cards.back();
-            if (apply) for (auto* c : body) c->setVisible (open[(size_t) card]);
-        };
-        auto separator = [&] { y += mt; seps.push_back (y); y += sec - mt; };
+            setCompact (false);
+            OpenCards every;
+            every.fill (true);
+            known = placeCards (width, every);
+        }
+        return known;
+    }
 
-        // right-aligned row helper
-        auto rightAlign = [&] (juce::Rectangle<int>& row, juce::Component& c, int cw, int gap = 6)
-        {
-            place (c, row.removeFromRight (cw).withSizeKeepingCentre (cw, row.getHeight()));
-            row.removeFromRight (gap);
-        };
+    /** The compact panel (same reductions as Lauki v0.3.0) fits at the default window size; short windows tighten it a little more. */
+    void setCompact (bool compact)
+    {
+        padY = compact ? 5 : 8;
+        mt = compact ? 3 : 5;
+        sec = compact ? 5 : 11;
+        rowH = comboH = btnH = compact ? 20 : 22;
+        bigBtnH = compact ? 22 : 24;
+        tight = compact;
+    }
 
-        // ===== SAMPLES =====
-        beginCard();
+    void paint (juce::Graphics& g) override
+    {
+        cards.paint (g);
+        if (! proc.cardOpen[Proc::kLayersCard]) return;
+        for (size_t i = 0; i < swatches.size(); ++i)
         {
-            auto row = juce::Rectangle<int> (x0, y, w, 16);
+            g.setColour (readouts::nodeColours[i]);
+            g.fillRoundedRectangle (swatches[i].toFloat(), 2.0f);
+            g.setColour (juce::Colour (15, 23, 42).withAlpha (0.35f));
+            g.drawRoundedRectangle (swatches[i].toFloat(), 2.0f, 1.0f);
+        }
+    }
+    void paintOverChildren (juce::Graphics& g) override { cards.paintOver (g); }
+
+    void resized() override { layOut (getWidth()); repaint(); }
+
+    ixi::ui::CardStack cards { *this };
+
+private:
+    int placeCards (int width, const OpenCards& open)
+    {
+        laidOutOpen = open;
+        laidOutImage = proc.ui.image != nullptr;
+        for (auto* c : std::initializer_list<juce::Component*> { &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
+            c->setVisible (laidOutImage);
+        for (int i = 0; i < Proc::kNumFoldCards; ++i)
+        {
+            foldHeads[i]->setOpen (open[(size_t) i]);
+            cards.setOpen (Proc::kCardNames[i], open[(size_t) i]);
+        }
+        const int h = cards.layOut (6, 6, width - 12);
+        fitImageName();
+        placeFoldBadges();
+        return h;
+    }
+
+    // ---- one function for each card: its corner and width in, its bottom out ----
+    static void place (juce::Component& c, juce::Rectangle<int> r) { c.setBounds (r); }
+    /** From the right end of a row. */
+    static void rightAlign (juce::Rectangle<int>& row, juce::Component& c, int cw, int gap = 6)
+    {
+        place (c, row.removeFromRight (cw).withSizeKeepingCentre (cw, row.getHeight()));
+        row.removeFromRight (gap);
+    }
+    void separator (int& y) { y += mt; cards.separator (y); y += sec - mt; }
+    /** Returns the top of the 16 px of the title, whose middle is at the same height with the card open or closed. */
+    static int titleLine (FoldHead& head, juce::Rectangle<int> c)
+    {
+        place (head, { c.getX(), c.getY(), c.getWidth(), FoldHead::kHeight });
+        return c.getY() + kFoldLine - 8;
+    }
+
+    int layOutSamples (juce::Rectangle<int> c)
+    {
+        const int x0 = c.getX() + kCardPadX, w = c.getWidth() - 2 * kCardPadX;
+        int y = titleLine (hSamples, c);
+        {
+            auto row = juce::Rectangle<int> (x0, y, w, 16);   // the title line
             rightAlign (row, durBadge, durBadge.getIdealWidth());
             rightAlign (row, libraryCount, libraryCount.getIdealWidth() + 4);
-            place (hSamples, row.removeFromLeft (hSamples.getIdealWidth()));
-            row.removeFromLeft (6);
+            row.removeFromLeft (hSamples.getTextEnd() - kCardPadX + 2);
             place (rateBadge, row.removeFromLeft (rateBadge.getIdealWidth()).withSizeKeepingCentre (rateBadge.getIdealWidth(), 16));
             y += 16 + mt;
             row = { x0, y, w, comboH };
@@ -694,9 +775,9 @@ public:
             place (loadBtn, row);
             y += smallH;
         }
-        separator();
+        separator (y);
         place (region, { x0, y, w, ui::RegionSection::kHeight }); y += ui::RegionSection::kHeight;
-        separator();
+        separator (y);
         {
             // Reverse [OFF|ON]   Invert Pan [OFF|ON], half the width each
             auto row = juce::Rectangle<int> (x0, y, w, rowH);
@@ -708,19 +789,23 @@ public:
             place (invLbl, right);
             y += rowH;
         }
-        endCard();
+        return y + padY;
+    }
 
-        // ===== LAYERS & MOVEMENT =====
-        beginCard();
+    int layOutLayers (juce::Rectangle<int> c)
+    {
+        const int x0 = c.getX() + kCardPadX, w = c.getWidth() - 2 * kCardPadX;
+        int y = titleLine (hLayers, c);
+        swatches.clear();
         {
             // LAYERS & MOVEMENT ........ Layers [8]
-            auto row = juce::Rectangle<int> (x0, y, w, rowH);
+            // its menu is there with the card closed too
+            auto row = juce::Rectangle<int> (x0, c.getY() + kFoldLine - rowH / 2, w, rowH);
             rightAlign (row, layersCombo, 52, 6);
             place (layersLbl, row.removeFromRight (layersLbl.getIdealWidth()));
-            place (hLayers, row.withSizeKeepingCentre (row.getWidth(), 16));
-            y += rowH;
+            y = c.getY() + kFoldLine + rowH / 2;
         }
-        separator();
+        separator (y);
         place (hRandom, { x0, y, w, 14 }); y += 17;
         {
             // White | Black | Grey | White+Grey, then Layers (L) | All (Layers + Control)
@@ -735,11 +820,11 @@ public:
             place (rndAll, { x0 + lw + g, y, w - lw - g, btnH });
             y += btnH;
         }
-        separator();
+        separator (y);
         place (hNodes, { x0, y, w, 14 }); y += 16;
         for (int n = 0; n < 3; ++n)
         {
-            auto row = juce::Rectangle<int> (x0, y, w, compact ? 18 : 20);
+            auto row = juce::Rectangle<int> (x0, y, w, tight ? 18 : 20);
             rightAlign (row, axisBtn[n][1], 20, 0);
             row.removeFromRight (4);
             rightAlign (row, axisBtn[n][0], 20);
@@ -748,7 +833,7 @@ public:
             place (nodeText[n], row);
             y += row.getHeight();
         }
-        separator();
+        separator (y);
         {
             auto row = juce::Rectangle<int> (x0, y, w, rowH);
             place (boxSpeedLbl, row.removeFromLeft (boxSpeedLbl.getIdealWidth() + 4));
@@ -761,151 +846,120 @@ public:
             place (bounceBadge, row.removeFromLeft (bounceBadge.getIdealWidth()).withSizeKeepingCentre (bounceBadge.getIdealWidth(), 16));
             y += rowH;
         }
-        endCard();
+        return y + padY;
+    }
 
-        // ===== SAMPLING ===== title | meter | state badge (the meter takes the room the widest badge leaves)
-        beginCard();
+    int layOutSampling (juce::Rectangle<int> c)
+    {
+        const int x0 = c.getX() + kCardPadX, w = c.getWidth() - 2 * kCardPadX;
+        int y = titleLine (hSampling, c);
         {
             const int slotW = (int) std::ceil (textWidth (mono (9.0f), u8 ("\xe2\x97\x8f REC 0:00.0"))) + 14;
-            const int titleW = hSampling.getTextEnd() - cardPadX + 6;
+            const int titleW = hSampling.getTextEnd() - kCardPadX + 6;
             place (recMeter, { x0 + titleW, y + 3, w - titleW - slotW - 8, 10 });
             const int bw = recBadge.getIdealWidth();
             place (recBadge, { x0 + w - bw, y, bw, 16 });
+            y += 16;
         }
-        if (foldHead (Proc::kSamplingCard))
-        {
-            y += mt;
-            auto row = juce::Rectangle<int> (x0, y, w, comboH);
-            place (recSourceLbl, row.removeFromLeft (52));
-            place (recSourceCombo, row);
-            y += comboH + mt;
-            row = { x0, y, w, smallH };
-            place (recGainLbl, row.removeFromLeft (52));
-            place (recGainVal, row.removeFromRight (54));
-            place (recGain, row.reduced (4, 0));
-            y += smallH + 1;   // slider rows are 1 px apart (ixi-juce-guide §3 "Side panel measures")
-            row = { x0, y, w, smallH };
-            place (recStartLbl, row.removeFromLeft (52));
-            place (recStartVal, row.removeFromRight (54));
-            place (recThreshold, row.reduced (4, 0));
-            y += smallH + mt;
-            row = { x0, y, w, smallH };
-            place (recActiveSeg, row.removeFromRight (recActiveSeg.getIdealWidth()));
-            place (recActiveLbl, row);
-            y += smallH + mt;
-            place (recBtn, { x0, y, w, bigBtnH });
-            y += bigBtnH;
-        }
-        endFold (Proc::kSamplingCard, { &recSourceLbl, &recSourceCombo, &recGainLbl, &recGain, &recGainVal, &recStartLbl, &recThreshold,
-                                        &recStartVal, &recActiveLbl, &recActiveSeg, &recBtn });
-
-        // ===== SESSIONS =====
-        beginCard();
-        if (foldHead (Proc::kSessionsCard))
-        {
-            y += mt;
-            place (sessionRow, { x0, y, w, ixi::SessionRow::idealHeight });
-            y += ixi::SessionRow::idealHeight;
-        }
-        endFold (Proc::kSessionsCard, { &sessionRow });
-
-        // ===== SETTINGS =====
-        beginCard();
-        if (foldHead (Proc::kSettingsCard))
-        {
-            y += mt;
-            auto row = juce::Rectangle<int> (x0, y, w, 15);
-            place (pitchVal, row.removeFromRight (110));
-            place (pitchLbl, row);
-            y += compact ? 16 : 17;
-            place (pitchRange, { x0, y, w, 18 }); y += 20;
-            row = { x0, y, w, 13 };
-            place (pitchScaleL, row.removeFromLeft (w / 3));
-            place (pitchScaleR, row.removeFromRight (w / 3));
-            place (pitchScaleC, row);
-            y += 13 + (compact ? 4 : 6);
-            row = { x0, y, w, rowH };
-            place (gridLbl, row.removeFromLeft (gridLbl.getIdealWidth()));
-            row.removeFromLeft (6);
-            place (gridCombo, row.removeFromLeft (92));
-            row.removeFromLeft (6);
-            place (scaleCombo, row);
-            y += rowH;
-            separator();
-            // Background | swatch  ·  Hide Guides (G), half the width each (the colour's hex is the swatch's tooltip)
-            row = { x0, y, w, rowH };
-            const int half = (w - 8) / 2;
-            place (guidesBtn, row.removeFromRight (half).withSizeKeepingCentre (half, btnH));
-            row.removeFromRight (8);
-            place (bgLbl, row.removeFromLeft (bgLbl.getIdealWidth()));
-            row.removeFromLeft (8);
-            place (bgSwatch, row.removeFromLeft (28));
-            y += rowH + mt;
-            // Image [name][x]; with an image, Amount and Fit
-            row = { x0, y, w, rowH };
-            place (imageLbl, row.removeFromLeft (52));
-            if (hasImage) rightAlign (row, imageDelBtn, 22);
-            place (imageBtn, row);
-            y += rowH + mt;
-            if (hasImage)
-            {
-                row = { x0, y, w, smallH };
-                place (amountLbl, row.removeFromLeft (52));
-                place (amountVal, row.removeFromRight (40));
-                place (amount, row.reduced (4, 0));
-                y += smallH + mt;
-                row = { x0, y, w, smallH };
-                place (fitLbl, row.removeFromLeft (52));
-                place (fitSeg, row.removeFromRight (fitSeg.getIdealWidth()));
-                y += smallH + mt;
-            }
-            // Limiter  -9.8 dB  [OFF|ON]
-            row = { x0, y, w, smallH };
-            place (limiterLbl, row.removeFromLeft (limiterLbl.getIdealWidth()));
-            row.removeFromLeft (8);
-            place (limiterSeg, row.removeFromRight (limiterSeg.getIdealWidth()));
-            place (limiterBadge, row.removeFromLeft (58).withSizeKeepingCentre (58, 16));
-            y += smallH + mt;
-            place (resetBtn, { x0 + w - 104, y, 104, 20 });
-            y += 20;
-        }
-        endFold (Proc::kSettingsCard, { &pitchLbl, &pitchVal, &pitchRange, &pitchScaleL, &pitchScaleC, &pitchScaleR, &gridLbl, &gridCombo,
-                                        &scaleCombo, &bgLbl, &bgSwatch, &guidesBtn, &imageLbl, &imageBtn, &limiterLbl, &limiterSeg, &resetBtn });
-        if (apply)
-        {
-            for (auto* c : std::initializer_list<juce::Component*> { &imageDelBtn, &amountLbl, &amount, &amountVal, &fitLbl, &fitSeg })
-                c->setVisible (hasImage && open[Proc::kSettingsCard]);
-            limiterBadge.setVisible (limiterWorks() && open[Proc::kSettingsCard]);
-            fitImageName();
-            placeFoldBadges();
-        }
-
-        return y - gapCards + pad;
+        y += mt;
+        auto row = juce::Rectangle<int> (x0, y, w, comboH);
+        place (recSourceLbl, row.removeFromLeft (52));
+        place (recSourceCombo, row);
+        y += comboH + mt;
+        row = { x0, y, w, smallH };
+        place (recGainLbl, row.removeFromLeft (52));
+        place (recGainVal, row.removeFromRight (54));
+        place (recGain, row.reduced (4, 0));
+        y += smallH + 1;   // slider rows are 1 px apart (ixi-juce-guide §3 "Side panel measures")
+        row = { x0, y, w, smallH };
+        place (recStartLbl, row.removeFromLeft (52));
+        place (recStartVal, row.removeFromRight (54));
+        place (recThreshold, row.reduced (4, 0));
+        y += smallH + mt;
+        row = { x0, y, w, smallH };
+        place (recActiveSeg, row.removeFromRight (recActiveSeg.getIdealWidth()));
+        place (recActiveLbl, row);
+        y += smallH + mt;
+        place (recBtn, { x0, y, w, bigBtnH });
+        y += bigBtnH;
+        return y + padY;
     }
 
-    void paint (juce::Graphics& g) override
+    int layOutSessions (juce::Rectangle<int> c)
     {
-        for (auto& c : cards)
-        {
-            paintCard (g, c);
-        }
-        if (! cards.empty())
-            for (int y : seps) paintSeparator (g, cards.front(), y);
-        for (size_t i = 0; i < swatches.size() && i < 3; ++i)
-        {
-            g.setColour (readouts::nodeColours[i]);
-            g.fillRoundedRectangle (swatches[i].toFloat(), 2.0f);
-            g.setColour (juce::Colour (15, 23, 42).withAlpha (0.35f));
-            g.drawRoundedRectangle (swatches[i].toFloat(), 2.0f, 1.0f);
-        }
+        const int x0 = c.getX() + kCardPadX, w = c.getWidth() - 2 * kCardPadX;
+        int y = titleLine (hSessions, c);
+        y += 16;
+        y += mt;
+        place (sessionRow, { x0, y, w, ixi::SessionRow::idealHeight });
+        y += ixi::SessionRow::idealHeight;
+        return y + padY;
     }
 
-    bool compactMode = false;
-    void resized() override { layout (getWidth(), compactMode, true, proc.cardOpen); repaint(); }
-    int height (int width, bool compact)              { return layout (width, compact, false, proc.cardOpen); }
-    int heightAllOpen (int width, bool compact)       { return layout (width, compact, false, { true, true, true }); }
+    int layOutSettings (juce::Rectangle<int> c)
+    {
+        const int x0 = c.getX() + kCardPadX, w = c.getWidth() - 2 * kCardPadX;
+        int y = titleLine (hSettings, c);
+        const bool hasImage = proc.ui.image != nullptr;
+        y += 16;
+        y += mt;
+        auto row = juce::Rectangle<int> (x0, y, w, 15);
+        place (pitchVal, row.removeFromRight (110));
+        place (pitchLbl, row);
+        y += tight ? 16 : 17;
+        place (pitchRange, { x0, y, w, 18 }); y += 20;
+        row = { x0, y, w, 13 };
+        place (pitchScaleL, row.removeFromLeft (w / 3));
+        place (pitchScaleR, row.removeFromRight (w / 3));
+        place (pitchScaleC, row);
+        y += 13 + (tight ? 4 : 6);
+        row = { x0, y, w, rowH };
+        place (gridLbl, row.removeFromLeft (gridLbl.getIdealWidth()));
+        row.removeFromLeft (6);
+        place (gridCombo, row.removeFromLeft (92));
+        row.removeFromLeft (6);
+        place (scaleCombo, row);
+        y += rowH;
+        separator (y);
+        // Background | swatch  ·  Hide Guides (G), half the width each (the colour's hex is the swatch's tooltip)
+        row = { x0, y, w, rowH };
+        const int half = (w - 8) / 2;
+        place (guidesBtn, row.removeFromRight (half).withSizeKeepingCentre (half, btnH));
+        row.removeFromRight (8);
+        place (bgLbl, row.removeFromLeft (bgLbl.getIdealWidth()));
+        row.removeFromLeft (8);
+        place (bgSwatch, row.removeFromLeft (28));
+        y += rowH + mt;
+        // Image [name][x]; with an image, Amount and Fit
+        row = { x0, y, w, rowH };
+        place (imageLbl, row.removeFromLeft (52));
+        if (hasImage) rightAlign (row, imageDelBtn, 22);
+        place (imageBtn, row);
+        y += rowH + mt;
+        if (hasImage)
+        {
+            row = { x0, y, w, smallH };
+            place (amountLbl, row.removeFromLeft (52));
+            place (amountVal, row.removeFromRight (40));
+            place (amount, row.reduced (4, 0));
+            y += smallH + mt;
+            row = { x0, y, w, smallH };
+            place (fitLbl, row.removeFromLeft (52));
+            place (fitSeg, row.removeFromRight (fitSeg.getIdealWidth()));
+            y += smallH + mt;
+        }
+        // Limiter  -9.8 dB  [OFF|ON]
+        row = { x0, y, w, smallH };
+        place (limiterLbl, row.removeFromLeft (limiterLbl.getIdealWidth()));
+        row.removeFromLeft (8);
+        place (limiterSeg, row.removeFromRight (limiterSeg.getIdealWidth()));
+        place (limiterBadge, row.removeFromLeft (58).withSizeKeepingCentre (58, 16));
+        y += smallH + mt;
+        place (resetBtn, { x0 + w - 104, y, 104, 20 });
+        y += 20;
+        return y + padY;
+    }
 
-private:
     using Proc = SlicerAudioProcessor;
     SlicerAudioProcessor& proc;
     Actions actions;
@@ -918,10 +972,13 @@ private:
     static constexpr int kCardPadX = 8;
     static constexpr int kFoldLine = FoldHead::kPad + FoldHead::kLine / 2;   // the middle of a title line, from the top of its FoldHead
     std::pair<int, int> lastPitchSig { 999, 999 };
-    std::vector<juce::Rectangle<int>> cards, swatches;
-    std::vector<int> seps;
+    std::vector<juce::Rectangle<int>> swatches;               // of the three nodes
+    static constexpr int smallH = 20;
+    int padY = 8, mt = 5, sec = 11, rowH = 22, comboH = 22, btnH = 22, bigBtnH = 24;   // setCompact()
+    bool tight = false;
+    int allOpen[2] {};                                        // heightAllOpen(), without and with an image
     std::pair<int, int> lastGridSig { -1, -1 };
-    OpenCards laidOutOpen { false, false, true };
+    OpenCards laidOutOpen = SlicerAudioProcessor::kFirstOpen;
     bool laidOutImage = false;
     juce::String lastImage { "?" };
     TextItem imageLbl { lblFont() }, amountLbl { lblFont() }, fitLbl { lblFont() }, amountVal { mono (10.0f), slate700, juce::Justification::centredRight };
@@ -933,14 +990,12 @@ private:
     double limiterAtMs = -1.0e9;
     SegmentedToggle limiterSeg { "OFF", "ON", green };
     SegmentedToggle fitSeg { "Stretch", "Crop", blue };
-    juce::Rectangle<int> foldCards[Proc::kNumFoldCards];
     juce::String sessionName { "No sessions" };
 
-    Heading hSamples { "Samples" }, hLayers { "Layers & Movement" }, hRandom { "Scramble" },
-            hNodes { "Control Nodes & Axis Lock" };
-    FoldHead hSampling { "Sampling" }, hSessions { "Sessions" }, hSettings { "Settings" };
-    FoldHead* foldHeads[Proc::kNumFoldCards] { &hSampling, &hSessions, &hSettings };
-    Badge rateBadge, durBadge, bounceBadge, recBadge, sessionBadge, gridBadge;
+    Heading hRandom { "Scramble" }, hNodes { "Control Nodes & Axis Lock" };
+    FoldHead hSamples { "Samples" }, hLayers { "Layers & Movement" }, hSampling { "Sampling" }, hSessions { "Sessions" }, hSettings { "Settings" };
+    FoldHead* foldHeads[Proc::kNumFoldCards] { &hSamples, &hLayers, &hSampling, &hSessions, &hSettings };
+    Badge rateBadge, durBadge, bounceBadge, recBadge, sampleBadge, sessionBadge, gridBadge;
     RecMeter recMeter;
     TextItem recSourceLbl { lblFont() }, recStartLbl { lblFont() }, recActiveLbl { lblFont() }, recStartVal { mono (10.0f), slate700, juce::Justification::centredRight };
     TextItem recGainLbl { lblFont() }, recGainVal { mono (10.0f), slate700, juce::Justification::centredRight };
@@ -1004,6 +1059,8 @@ InspectorPanel::~InspectorPanel() = default;
 void InspectorPanel::refresh()                                                  { content->refresh(); }
 void InspectorPanel::setSessions (const juce::StringArray& n, int sel)          { content->setSessions (n, sel); }
 void InspectorPanel::tickSampler()                                              { content->tickSampler(); }
+bool InspectorPanel::cancelDrag()                                               { return content->cards.cancelDrag(); }
+ixi::ui::CardStack& InspectorPanel::getCards()                                  { return content->cards; }
 bool InspectorPanel::fitsWithoutScrolling() const                               { return content->getHeight() <= viewport.getHeight(); }
 
 void InspectorPanel::paint (juce::Graphics& g)
@@ -1018,14 +1075,10 @@ void InspectorPanel::resized()
     viewport.setBounds (getLocalBounds().withTrimmedLeft (1));
     // the tighter spacing only when the normal one does not fit with every card open, so that the spacing
     // stays the same when a card is opened or closed
-    int w = viewport.getWidth();
-    content->compactMode = content->heightAllOpen (w, false) > viewport.getHeight();
-    int h = content->height (w, content->compactMode);
-    if (h > viewport.getHeight())
-    {
-        w -= viewport.getScrollBarThickness();
-        h = content->height (w, content->compactMode);
-    }
-    content->setSize (w, h);
+    const int w = viewport.getWidth();
+    if (w <= 0) return;
+    content->setCompact (content->heightAllOpen (w) > viewport.getHeight());
+    const int h = content->layOut (w);
+    content->setSize (h > viewport.getHeight() ? w - viewport.getScrollBarThickness() : w, h);   // no height depends on the width
     content->resized();
 }

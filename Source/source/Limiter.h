@@ -23,7 +23,7 @@ public:
 
     std::atomic<bool> on { true };           // the switch in SETTINGS; from any thread
 
-    /** For the interface: how much it has turned the output down since the last call, at the most, in dB: 0 or less. Any thread, but only one reader. */
+    /** For the interface: how much it has turned the output down since the last call, at the most, in dB: 0 or less, and 0 in silence. Any thread, but only one reader. */
     float takeReductionDb() noexcept { return 20.0f * std::log10 (std::max (1.0e-6f, lowest.exchange (1.0f, std::memory_order_relaxed))); }
 
     /** How many samples there are in the 3 ms. The sound comes out one less than this late: latency(). */
@@ -38,10 +38,10 @@ public:
         const auto n = (size_t) N;
         l.assign (n, 0.0f);
         r.assign (n, 0.0f);
-        g.assign (n, 1.0f);
+        g.assign (n, unit);
         v.assign (n, 0.0f);
         at.assign (n, 0);
-        sum = N;
+        sum = N * unit;
         gain = usual = 1;
         t = 0;
         head = size = 0;
@@ -63,7 +63,7 @@ public:
         for (int i = 0; i < n; ++i, ++t)
         {
             const auto k = (size_t) (t % N), o = (size_t) ((t + 1) % N);     // o: the oldest sample, N - 1 back
-            const float inL = L[i], inR = R != nullptr ? R[i] : 0.0f;
+            const float inL = finite (L[i]), inR = R != nullptr ? finite (R[i]) : 0.0f;
             const double x = std::max (std::abs (inL), std::abs (inR)), need = active && x > ceiling ? ceiling / x : 1.0;
             quiet = x > 0 ? 0 : std::min (N, quiet + 1);
             // the lowest gain needed in the last N samples: a queue in which each one is higher than the one before
@@ -80,11 +80,10 @@ public:
             if (m >= 1.0 && usual > 0.999 && gain > 0.999) gain = usual = 1.0;                      // all the way back (the last step is 0.01 dB), or it would never be the same sound again
             untouched = gain >= 1.0 ? std::min (N, untouched + 1) : 0;
             sum -= g[k];                                                     // the mean of the last N gains is the ramp
-            g[k] = (float) gain;
+            g[k] = (long long) (gain * (double) unit);                       // rounded down: never more than asked for
             sum += g[k];
-            if (untouched >= N) sum = N;                                     // no rounding left from before
-            const double a = sum / N;
-            low = std::min (low, (float) a);
+            const double a = (double) sum / (double) (N * unit);
+            if (quiet < N) low = std::min (low, (float) a);                  // in silence it still recovers, for 15 s or so, but it turns nothing down
             l[k] = inL;
             r[k] = inR;
             L[i] = (float) (l[o] * a);
@@ -94,12 +93,17 @@ public:
     }
 
 private:
+    /** The gains are summed as whole numbers, so nothing is left of the ones that went out: with a double, a rounding rest of 1e-16 let a sample of 1e30
+        out at 170082 (GrainBox, Dec 2026). */
+    static constexpr long long unit = 1LL << 40;
+    static float finite (float x) noexcept { return std::isfinite (x) ? x : 0.0f; }   // a NaN or an infinity must not reach the output
+
     int N = 8, head = 0, size = 0, quiet = 8, untouched = 8;
-    long long t = 0;
-    double gain = 1, usual = 1, sum = 8, fast = 0, down = 0, slow = 0;
+    long long t = 0, sum = 8 * unit;
+    double gain = 1, usual = 1, fast = 0, down = 0, slow = 0;
     std::atomic<float> lowest { 1.0f };
-    std::vector<float> l, r, g, v;      // the 3 ms; the last gains; the queue of the lowest one needed, with when (at)
-    std::vector<long long> at;
+    std::vector<float> l, r, v;         // the 3 ms; the queue of the lowest gain needed, with when (at)
+    std::vector<long long> at, g;       // g: the last gains
 };
 
 } // namespace ixi

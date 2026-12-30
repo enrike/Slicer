@@ -234,6 +234,77 @@ static int runBenchmark (const juce::File& outDir, float realSpeed, int fps)
     return 0;
 }
 
+/** Cards that move (ixi-juce-guide §3, `ui/CardStack.h`), and all of them fold. Leaves the panel as the first time. */
+static void testMovingCards (SlicerAudioProcessor& proc, juce::AudioProcessorEditor& ed, InspectorPanel* panel, const juce::File& outDir)
+{
+    using P = SlicerAudioProcessor;
+    if (panel == nullptr) return;
+    auto& cards = panel->getCards();
+    proc.cardOpen = P::kFirstOpen;
+    panel->refresh();
+    auto event = [] (juce::Component* c, float y, float fromY, int clicks)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 36.0f, y }, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, c, c, now, { 36.0f, fromY }, now, clicks, clicks == 0);
+    };
+    int pointer = 0;
+    cards.pointerY = [&] { return pointer; };
+    auto take = [&] (const char* name, int y) { auto* g = cards.getGrip (name); pointer = y; g->mouseDown (event (g, 9, 9, 1)); g->mouseDrag (event (g, 60, 9, 0)); };
+    auto drop = [&] (const char* name) { auto* g = cards.getGrip (name); g->mouseUp (event (g, 60, 9, 0)); };
+    auto order = [&] { return cards.getShown().joinIntoString (" "); };
+    auto tidy = [&]
+    {
+        int y = 6;
+        for (auto& n : cards.getShown())
+        {
+            const auto b = cards.getBounds (n);
+            if (b.getY() != y || b.getHeight() < 30) return false;
+            y = b.getBottom() + 6;
+        }
+        return true;
+    };
+    auto shot = [&] (const char* name)
+    {
+        auto f = outDir.getChildFile (name);
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (panel->createComponentSnapshot (panel->getLocalBounds(), true, 2.0f), os);
+    };
+    const juce::String first ("samples layers sampling sessions settings");
+    check (order() == first && proc.cardOrder.isEmpty() && tidy(), "five cards, in the order of the app");
+    shot ("cards-first.png");
+
+    take ("settings", cards.getBounds ("samples").getY() + 5);
+    shot ("cards-drag.png");
+    ed.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    drop ("settings");
+    check (order() == first && proc.cardOrder.isEmpty(), "Esc leaves the card where it was");
+    take ("settings", cards.getBounds ("samples").getY() + 5);
+    drop ("settings");
+    check (order() == "settings samples layers sampling sessions" && proc.cardOrder == cards.getShown() && tidy(), "SETTINGS dragged to the top: " + order());
+    panel->refresh();
+    check (order().startsWith ("settings"), "... and it stays there");
+
+    for (auto* name : { "samples", "layers", "settings" })
+    {
+        auto* g = cards.getGrip (name);
+        g->mouseDoubleClick (event (g, 9, 9, 2));
+    }
+    bool closed = tidy();
+    for (auto& n : cards.getShown()) closed = closed && cards.getBounds (n).getHeight() == 30;
+    check (closed, "a double-click on the bar closes the card, and every card can be closed");
+    shot ("cards-closed.png");
+
+    proc.cardOrder = { "sessions", "gone", "samples", "samples" };        // e.g. a state of another version
+    panel->refresh();
+    check (cards.getShown().size() == 5 && order() == "sessions settings samples layers sampling" && proc.cardOrder == cards.getOrder() && tidy(), "an order with unknown or missing cards loses none: " + order());
+    proc.cardOpen = P::kFirstOpen;
+    proc.cardOrder.clear();
+    panel->refresh();
+    check (order() == first && tidy(), "back to the order of the app");
+    cards.pointerY = nullptr;
+}
+
 /** Cards that fold (ixi-juce-guide §3): SAMPLING, SESSIONS, SETTINGS. Leaves the grid Off and no sampling state changed. */
 static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel, const juce::File& outDir)
 {
@@ -257,10 +328,12 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
         return b != nullptr;
     };
     juce::Component* heads[P::kNumFoldCards];
-    const char* names[] = { "SAMPLING", "SESSIONS", "SETTINGS" };
+    const char* names[] = { "SAMPLES", "LAYERS & MOVEMENT", "SAMPLING", "SESSIONS", "SETTINGS" };
     for (int i = 0; i < P::kNumFoldCards; ++i)
+    {
         heads[i] = find (*panel, [&] (juce::Component& c) { return c.getName() == names[i]; });
-    if (heads[0] == nullptr || heads[1] == nullptr || heads[2] == nullptr) { check (false, "the three cards that fold"); return; }
+        if (heads[i] == nullptr) { check (false, "the five cards"); return; }
+    }
     auto click = [&] (juce::Component& c)
     {
         const auto at = c.getLocalBounds().toFloat().getCentre();
@@ -287,21 +360,22 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     }
     auto* save = button ("Save");
     auto* reset = button ("reset to default");
-    check (heads[0]->getY() < heads[1]->getY() && heads[1]->getY() < heads[2]->getY(), "the panel ends with SAMPLING, SESSIONS, SETTINGS");
-    check (save != nullptr && ! save->getParentComponent()->isVisible() && reset != nullptr && reset->isVisible() && panel->fitsWithoutScrolling(),
+    auto shown = [&] (juce::Component* c) { for (; c != panel; c = c->getParentComponent()) if (! c->isVisible() || c->getBounds().isEmpty()) return false; return true; };
+    check (heads[0]->getY() < heads[1]->getY() && heads[1]->getY() < heads[2]->getY() && heads[2]->getY() < heads[3]->getY() && heads[3]->getY() < heads[4]->getY(), "the panel ends with SAMPLING, SESSIONS, SETTINGS");
+    check (save != nullptr && ! shown (save) && reset != nullptr && shown (reset) && panel->fitsWithoutScrolling(),
            "SESSIONS closed, SETTINGS open: only its controls are there");
     check (badge ("None selected"), "closed, SESSIONS tells that no session is selected");
     shot ("fold-first.png");
 
-    const int y = heads[2]->getY();
+    const int y = heads[P::kSettingsCard]->getY();
     click (*heads[P::kSessionsCard]);
-    check (proc.cardOpen[P::kSessionsCard] && save->getParentComponent()->isVisible() && heads[2]->getY() > y && ! badge ("None selected"),
+    check (proc.cardOpen[P::kSessionsCard] && shown (save) && heads[P::kSettingsCard]->getY() > y && ! badge ("None selected"),
            "a click on the title line opens SESSIONS and hides its badge");
     click (*heads[P::kSamplingCard]);
     shot ("fold-open.png");
     auto slider = [&] (double min)
     {
-        return find (*panel, [&] (juce::Component& c) { auto* s = dynamic_cast<juce::Slider*> (&c); return s != nullptr && s->isVisible() && juce::exactlyEqual (s->getMinimum(), min); });
+        return find (*panel, [&] (juce::Component& c) { auto* s = dynamic_cast<juce::Slider*> (&c); return s != nullptr && ! s->getBounds().isEmpty() && juce::exactlyEqual (s->getMinimum(), min); });
     };
     auto* gain = slider (slicer::kRecGainMinDb);
     auto* startAt = slider (slicer::kRecThresholdOff);
@@ -322,23 +396,23 @@ static void testFoldingCards (SlicerAudioProcessor& proc, InspectorPanel* panel,
     }
     click (*heads[P::kSessionsCard]);
     click (*heads[P::kSamplingCard]);
-    check (! save->getParentComponent()->isVisible() && heads[2]->getY() == y, "clicking again closes them");
+    check (! shown (save) && heads[P::kSettingsCard]->getY() == y, "clicking again closes them");
 
     panel->setSessions ({ "a very long session name that can not fit in the title line of the card" }, 0);
     auto* cut = find (*panel, [] (juce::Component& c) { auto* b = dynamic_cast<ui::Badge*> (&c); return b != nullptr && b->isVisible() && b->getText().startsWith ("a very long"); });
     check (cut != nullptr && static_cast<ui::Badge*> (cut)->getText().endsWith (juce::String::fromUTF8 ("\xe2\x80\xa6"))
-               && cut->getX() >= heads[1]->getX() + 70 && cut->getRight() == heads[1]->getRight() - 8, "closed, SESSIONS shows the session's name, cut to fit");
+               && cut->getX() >= heads[P::kSessionsCard]->getX() + 70 && cut->getRight() == heads[P::kSessionsCard]->getRight() - 8, "closed, SESSIONS shows the session's name, cut to fit");
     click (*heads[P::kSettingsCard]);
-    check (! reset->isVisible() && ! badge ("Off"), "closed, SETTINGS tells nothing with the grid Off");
+    check (! shown (reset) && ! badge ("Off"), "closed, SETTINGS tells nothing with the grid Off");
     proc.setParam ("pitchGrid", 2.0f);
     panel->refresh();
     check (badge (slicer::kScales[proc.getModelParams().scale].name), "... and the scale with the Scale grid");
     shot ("fold-closed.png");
     proc.setParam ("pitchGrid", 0.0f);
     panel->setSessions ({}, -1);
-    proc.cardOpen = { false, false, true };      // e.g. a restored state
+    proc.cardOpen = P::kFirstOpen;      // e.g. a restored state
     panel->refresh();
-    check (reset->isVisible() && heads[2]->getY() == y, "the panel follows a restored state");
+    check (shown (reset) && heads[P::kSettingsCard]->getY() == y, "the panel follows a restored state");
 }
 
 /** A state written by v0.4.1, before the common session code (Tests/state-v0.4.1.xml): two samples, two sessions, the
@@ -596,6 +670,29 @@ static void testSoundInside (const juce::File& outDir)
     }
 }
 
+/** "reset to default" brings back the order of the cards and what is open the first time; "new session" does not. */
+static void testResetCards()
+{
+    using P = SlicerAudioProcessor;
+    P p;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+    std::function<ui::ConfirmButton* (juce::Component&, const juce::String&)> find = [&] (juce::Component& c, const juce::String& text) -> ui::ConfirmButton*
+    {
+        if (auto* b = dynamic_cast<ui::ConfirmButton*> (&c); b != nullptr && b->getButtonText() == text) return b;
+        for (auto* ch : c.getChildren()) if (auto* f = find (*ch, text)) return f;
+        return nullptr;
+    };
+    auto set = [&] { p.cardOrder = { "settings", "samples", "layers", "sampling", "sessions" }; p.cardOpen = { false, false, true, true, true }; };
+    auto* reset = find (*ed, "reset to default");
+    auto* fresh = find (*ed, "new session");
+    if (reset == nullptr || fresh == nullptr) { check (false, "the reset to default and new session buttons"); return; }
+    set();
+    fresh->onConfirm();
+    const bool kept = p.cardOrder.size() == 5 && ! p.cardOpen[0];
+    reset->onConfirm();
+    check (kept && p.cardOrder.isEmpty() && p.cardOpen == P::kFirstOpen, "reset to default brings back the order of the cards; new session keeps the user's");
+}
+
 /** Guide rows 27, 29 and 32, and what may put a NaN in the engine (ixi-juce-guide §6, §10). */
 static void testRecordingsAndNaN (const juce::File& outDir)
 {
@@ -719,9 +816,11 @@ static void testRecordingsAndNaN (const juce::File& outDir)
     p.loadSampleFiles ({ broken });
     waitFor ([&] { return ! p.isLoadingSamples() && p.getLibrary().size() == 2 && p.getActiveIndex() == 1; });
     const bool ok = p.getActiveIndex() == 1 && finite();
+    const float top = out.getMagnitude (0, out.getNumSamples());
     p.activateSample (0);
     render (p, out, 4000);
     check (ok && finite() && out.getMagnitude (0, out.getNumSamples()) > 0.01f, "a broken file with NaN, infinite and huge values: the output is finite, and then a normal one sounds");
+    check (top <= 1.0f, "... and with the limiter it is never over 0 dBFS (" + juce::String (juce::Decibels::gainToDecibels (top), 3) + " dB)");
     dir.deleteRecursively();
 }
 
@@ -1146,6 +1245,7 @@ int main (int argc, char** argv)
     testDetune();
     testRecordingsAndNaN (outDir);
     testSoundInside (outDir);
+    testResetCards();
 
     auto proc = std::make_unique<SlicerAudioProcessor>();
     proc->prepareToPlay (48000.0, 512);
@@ -1736,13 +1836,15 @@ int main (int argc, char** argv)
                "the Gain of every source survives save / restore of the state");
         {
             SlicerAudioProcessor a, b;
-            check (! a.cardOpen[0] && ! a.cardOpen[1] && a.cardOpen[2], "first time: SAMPLING and SESSIONS closed, SETTINGS open");
-            a.cardOpen = { true, true, false };
+            check (a.cardOpen == std::array<bool, 5> { true, true, false, false, true } && a.cardOrder.isEmpty(), "first time: SAMPLING and SESSIONS closed, the rest open");
+            a.cardOpen = { false, true, true, true, false };
+            a.cardOrder = { "sampling", "samples", "layers", "sessions", "settings" };
             juce::MemoryBlock foldState;
             a.getStateInformation (foldState);
             b.setStateInformation (foldState.getData(), (int) foldState.getSize());
-            check (b.cardOpen == a.cardOpen, "the open cards survive save / restore of the state");
-            check (! juce::JSON::toString (a.snapshotSession()).contains ("openS"), "sessions do not carry the open cards");
+            check (b.cardOpen == a.cardOpen && b.cardOrder == a.cardOrder, "the open cards and their order survive save / restore of the state");
+            const auto js = juce::JSON::toString (a.snapshotSession());
+            check (! js.contains ("openS") && ! js.contains ("cardOrder"), "sessions do not carry them");
         }
         check (! sp->snapshotSession().hasProperty ("recSource"), "sessions do not carry the sampling settings");
         waitFor ([&] { return ! back->isLoadingSamples(); });
@@ -1760,7 +1862,8 @@ int main (int argc, char** argv)
         for (auto* c : ed->getChildren())
             if ((panel = dynamic_cast<InspectorPanel*> (c)) != nullptr) break;
         testFoldingCards (*sp, panel, outDir);
-        sp->cardOpen = { true, false, false };
+        testMovingCards (*sp, *ed, panel, outDir);
+        sp->cardOpen = { true, true, true, false, false };
         if (panel != nullptr) panel->refresh();
         check (panel != nullptr && panel->fitsWithoutScrolling(), "the right panel fits at the default size (1280 x 780) with SAMPLING open");
         if (panel != nullptr) { renderInput (4, 0.0f); panel->tickSampler(); }

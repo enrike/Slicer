@@ -199,6 +199,15 @@ private:
     std::unique_ptr<juce::Slider::ScopedDragNotification> band;   // while the range is dragged
 };
 
+/** setEnabled for a menu that a shortcut can switch off (Source, with R). Switched off while it has the keyboard, it would take the shortcuts with it: no key
+    works until a click on the field (GrainBox, Dec 2026). So the editor takes the keyboard first. */
+inline void enableMenu (juce::Component& menu, bool on)
+{
+    if (! on && menu.hasKeyboardFocus (true))
+        if (auto* editor = menu.findParentComponentOfClass<juce::AudioProcessorEditor>()) editor->grabKeyboardFocus();
+    menu.setEnabled (on);
+}
+
 /** The mouse wheel never changes a value (owner, 26 Dec 2026): over a slider it scrolls the panel under it. Call it with the editor
     once all its children are there, and again with a slider made later. */
 inline void wheelOnlyScrolls (juce::Component& c)

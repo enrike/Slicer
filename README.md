@@ -110,7 +110,7 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 | `Source/SampleRecorder.*` | Sampling recorder (input / output into `Music/Slicer/recordings/rec-NNN.wav`), same as Lauki's |
 | `Source/FieldComponent.*` | The 2D control field (canvas): layers, nodes, links, guides, marquee, HUD |
 | `Source/session/`, `Source/look/`, `Source/ui/` | Session list and shared look, common to the ixi apps |
-| `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Sessions / Settings (the last three fold) |
+| `Source/InspectorPanel.*` | Right panel: Samples / Layers & Movement / Sampling / Sessions / Settings; the cards fold and move (`Source/ui/CardStack.h`) |
 | `Source/Widgets.*` | VU meter, pitch range |
 | `Source/RegionEditor.h` | Region (Start / End) editor, the shared ixi template |
 | `Source/PluginEditor.*` | Top bar, layout, shortcuts, file dialogs, sessions |
