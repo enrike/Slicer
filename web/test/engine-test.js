@@ -22,6 +22,8 @@ const N=48000,ramp=Float32Array.from({length:N},(_,i)=>i/N),lat=144-1;
   e.on({t:'params',p:{...p,invertPan:true}});[L,R]=run(e,24064);ok(Math.abs(R[24000]-.225)<1e-3&&Math.abs(L[24000])<1e-3,'invert pan');
   e.on({t:'params',p:{...p,play:false}});[L,R]=run(e,4096);let j=0;for(let i=1;i<4096;i++)j=Math.max(j,Math.abs(L[i]-L[i-1]));ok(L[4000]===0&&j<.003,'stop: silence, no click','step '+j.toFixed(5));
   e=mk({...p,masterDb:6},[new Float32Array(N).fill(1),new Float32Array(N).fill(1)].map(a=>a.map((_,i)=>Math.sin(i*.05)*4)));[L,R]=run(e,48000);ok(Math.max(...L.map(Math.abs),...R.map(Math.abs))<=1,'limiter: never over 0 dB');
+  ok(e.lim.low<1,'... and it tells it');e.on({t:'params',p:{...p,play:false,masterDb:6}});run(e,4096+256);e.lim.low=1;run(e,1024-128);ok(e.lim.low===1,'limiter: in silence it tells nothing');
+  e=mk(p,[new Float32Array(N).map((_,i)=>i%7?.3:i%2?NaN:Infinity)]);[L,R]=run(e,48000);ok([...L,...R].every(isFinite)&&L.some(x=>x!==0),'a broken file: only finite numbers come out');
 }
 { // the slice moves away: the playhead goes after it, without a click; everything at once for a while: finite numbers
   const flat=new Float32Array(N).fill(.5),p=base(),e=mk(p,[flat]);run(e,24064);const q=structuredClone(p);q.nodes[0].x=.8;q.nodes[1].x=.05;e.on({t:'params',p:q});const[L]=run(e,9600);let j=0;for(let i=1;i<9600;i++)j=Math.max(j,Math.abs(L[i]-L[i-1]));const s=api.computeSlice(q,0),pos=e.v[0].pos/N;ok(pos>=s.st&&pos<=s.st+s.L&&j<.002,'relocated into the new slice without a click','step '+j.toFixed(5));

@@ -5,7 +5,7 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 ## Where things are (2026-12-24)
 
 - **Web version** (2026-12-30, branch `web-version`, asked by the owner, merged in PR #51): `web/index.html` with its tests in `web/test/`; decisions and
-  what is not checked, in `docs/WEB.md`. Nothing of the app changed. Not tried on Safari, Firefox or a real tablet.
+  what is not checked, in `docs/WEB.md`. Nothing of the app changed. Brought up to v0.5.0 (layer colours in the sessions, node size, limiter), merged from `web-0.5.0`. Not tried on Safari, Firefox or a real tablet.
 - The repository is now **enrike/Slicer** (renamed from `enrike/slicer`; GitHub redirects the old name).
 - Latest release: **v0.4.2** (2026-12-27, https://github.com/enrike/Slicer/releases/tag/v0.4.2, tag `v0.4.2` = 4a392e9, tag build run
   52129182164): everything merged since v0.4.1 (PR #36 to #49). Not tried by hand in it: macOS, Windows, a real DAW.
