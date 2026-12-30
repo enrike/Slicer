@@ -364,17 +364,18 @@ void FieldComponent::paintForeground (juce::Graphics& g)
             g.drawText (juce::String (i), juce::Rectangle<float> (x + 7, y + 3, 30, 14), juce::Justification::topLeft);
         }
 
-    // control nodes (+ red axis-lock marks)
+    // control nodes, a little bigger than the 10 px boxes (+ red axis-lock marks)
     for (int i = 0; i < 3; ++i)
     {
         const float x = mp.nodes[i].x * W, y = mp.nodes[i].y * H;
         g.setColour (readouts::nodeColours[i]);
-        g.fillRect (x - 5, y - 5, 10.0f, 10.0f);
+        const auto r = juce::Rectangle<float> (13.0f, 13.0f).withCentre ({ x, y });
+        g.fillRect (r);
         g.setColour (i == 0 ? ui::slate800 : juce::Colours::white);
-        g.drawRect (x - 5, y - 5, 10.0f, 10.0f, 1.0f);
+        g.drawRect (r, 1.0f);
         g.setColour (juce::Colour (0xffe11d48));
-        if (proc.ui.locks[i][0]) g.drawLine (x, y - 9, x, y + 9, 1.4f);
-        if (proc.ui.locks[i][1]) g.drawLine (x - 9, y, x + 9, y, 1.4f);
+        if (proc.ui.locks[i][0]) g.drawLine (x, y - 10.5f, x, y + 10.5f, 1.4f);
+        if (proc.ui.locks[i][1]) g.drawLine (x - 10.5f, y, x + 10.5f, y, 1.4f);
     }
 
     if (marquee)

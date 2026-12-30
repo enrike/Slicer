@@ -90,6 +90,7 @@ behave the same. Add a line whenever something new is decided.
 - Selection mark (common rule, ixi-juce-guide §3): a frame separate from the box, never its own border:
   1 px blue #2563eb 3 px outside the 10 px box, 1 px white just inside it; the same for one or many; selected
   boxes are drawn on top. Slicer keeps the muted fade on the frame too.
+- The White, Black and Grey nodes are 13 px, a little bigger than the 10 px layer boxes (owner, 2026-12-30).
 - **Not used in Slicer** (owner, 2026-12-21): the guide's rules for items tied to sounds (ixi-juce-guide §3 / §12,
   from SpinDrum: item context menu, copying a sound with a right-button drag, audio files dropped on an item).
   Slicer's layers have no sound of their own: all of them play slices of the one active sample, and Reverse is
