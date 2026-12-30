@@ -561,7 +561,7 @@ const cv = $('field'), cx = cv.getContext('2d'), back = document.createElement('
 let W = 1, H = 1, dpr = 1;
 new ResizeObserver(() => {
   const r = $('stage').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1);
-  for (const c of [cv, back]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } bgDirty = dirty = true; paint();
+  for (const c of [cv, back]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } bgDirty = dirty = true; if (P) paint();   // the page may be laid out before the start, below
 }).observe($('stage'));
 function line (g, x0, y0, x1, y1, dash) { g.setLineDash(dash || []); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
 function paintBack () {
@@ -731,7 +731,7 @@ function drawRegion () {
   const a = P.clipStart * w, b = P.clipEnd * w; g.fillStyle = '#0f172a59'; g.fillRect(0, 0, a, h); g.fillRect(b, 0, w - b, h); g.fillStyle = '#3b82f61a'; g.fillRect(a, 0, b - a, h);
   g.fillStyle = '#0f172a'; g.strokeStyle = '#fff'; for (const x of [clamp(a, 0, w - 12), clamp(b - 12, 0, w - 12)]) { g.fillRect(x, 0, 12, h); g.strokeRect(x + 0.5, 0.5, 11, h - 1); }
 }
-new ResizeObserver(drawRegion).observe($('region'));
+new ResizeObserver(() => { if (P) drawRegion(); }).observe($('region'));
 /** Drags in a widget: down (fraction, px width) returns what to do with each later fraction. */
 function dragger (el, down, up) {
   let move = null, tap = -1e9;
