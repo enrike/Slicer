@@ -63,8 +63,8 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
   PR #44; then changed in the guide to **linked, not copied**, tried by the owner and merged in PR #45. Not released yet: see DECISIONS.
 - **Guide: a1e648b**: read up to there. No right-button menu on the layers
   (the guide session says that the owner decided it there, 2026-12-27).
-- **Third batch** (owner, 2026-12-30), branch `common-batch-3`: SYNC rows 36 to 40 (cards that move and fold, `Limiter.h`, `IxiUiKit.h` with
-  `enableMenu`, `SessionStore.h`, the text of the Release), and sessions keep the layer colours (owner). Proposed version: v0.5.0, when the owner has tried it.
+- **Third batch** (owner, 2026-12-30), tried by the owner and merged from `common-batch-3`: SYNC rows 36 to 40 (cards that move and fold, `Limiter.h`, `IxiUiKit.h` with
+  `enableMenu`, `SessionStore.h`, the text of the Release), and sessions keep the layer colours (owner). Next version: v0.5.0, not released yet.
 - **Second batch** (owner, 2026-12-27), tried by the owner and merged from `common-batch-2`: recordings end when the sample rate changes, held keys count once,
   the waiting plugin state is kept until it is applied, NaN from a host, CI `concurrency`, Esc clears the selection; and the sound inside the app (`snake`). See DECISIONS.
 - **First batch** (owner, 2026-12-27), merged in PR #48, tried by the owner: icons for Panel and Full Screen, the wheel, Pitch Range moved whole, the
