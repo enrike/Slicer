@@ -4,6 +4,8 @@ Updated at the end of each session. Read it after CLAUDE.md and docs/DECISIONS.m
 
 ## Where things are (2026-12-24)
 
+- **Web version** (2026-12-30, branch `web-version`, asked by the owner, not merged): `web/index.html` with its tests in `web/test/`; decisions and
+  what is not checked, in `docs/WEB.md`. Nothing of the app changed. Not tried on Safari, Firefox or a real tablet.
 - The repository is now **enrike/Slicer** (renamed from `enrike/slicer`; GitHub redirects the old name).
 - **v0.4.2 is ready to tag** (2026-12-27): merged from `release-0.4.2`; full build run 52125639565 passed on the three platforms, with the
   tests and pluginval. The owner creates the tag and pastes the notes; then write here the tag's run.

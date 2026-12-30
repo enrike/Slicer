@@ -273,3 +273,6 @@ The four of the guide (§5 "Presets"), in `presets/`. They bring no samples: the
 - A session without `samples` and without `image` leaves the image as it is. The presets have no `clip` either: the **region** belongs to the user's sample.
 - With the loudest sample that can be (a chord of saws at 0 dBFS), 40 s of each peak from -9.5 to -2.8 dBFS (in SlicerTest). They bring their master Vol, like
   any session: -3 dB, Extreme -8 dB.
+
+## Web version (2026-12-30)
+- A small demo in one file, `web/index.html` (ixi-juce-guide §13), asked by the owner. What it leaves out, the browser limits and the reasons: `docs/WEB.md`.
