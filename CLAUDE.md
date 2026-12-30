@@ -123,3 +123,4 @@ lack of capacity: "Re-run failed jobs" fixes it.
 - `presets/*.json` — the four sessions inside the app (guide §5 "Presets"); no samples, image or region. Never rename them.
 - `Source/ui/Toast.h` — messages, copied from the guide: `proc.postStatus (text)`, `proc.postStatus (text, true)` for an error (red).
 - `Resources/ixi_logo.png` and `Resources/snake.flac` (the sound inside the app, `builtin:snake` in the sessions) — embedded with `juce_add_binary_data`.
+- `web/index.html` — small web version, a demo; not one more app to keep in line. Read `docs/WEB.md` before touching it. Its last line is 980 000 characters: do not print the file whole.

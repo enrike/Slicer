@@ -116,7 +116,15 @@ The binaries are not code-signed: on macOS run `xattr -dr com.apple.quarantine <
 | `Source/PluginEditor.*` | Top bar, layout, shortcuts, file dialogs, sessions |
 | `Source/UiKit.h` | The shared ixi look: palette, buttons, badges, top-bar icons, logo link, LookAndFeel |
 
-## Differences from the web version
+## Web version
+
+`web/index.html` is a small web version, to try Slicer without installing it: one file that opens in a browser, with the sound and the
+presets inside. It has the field, the slices, the grid and the sessions, but no plugin, sampling, MIDI or background image. How it is made: [docs/WEB.md](docs/WEB.md).
+
+## Differences from the first web version
+
+This is about the page that Slicer was ported from, which is not in this repository, not about `web/index.html`.
+
 
 * **Automatable parameters**: nodes (X/Y), region, pitch range, mutes, layers, reverse, invert pan, bounce, snap,
   box speed, master and play. Layer box positions are state (not parameters), because the automatic motion moves them.
