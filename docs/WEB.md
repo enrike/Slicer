@@ -1,6 +1,6 @@
 # The web version: how it is made and why
 
-For any Claude session that touches `web/index.html`, or that makes a page like it for another ixi app. Written 30 Dec 2026, from Slicer v0.4.2 (4a392e9).
+For any Claude session that touches `web/index.html`, or that makes a page like it for another ixi app. Written 30 Dec 2026, from Slicer v0.4.2 (4a392e9); brought up to v0.5.0 the same day, asked by the owner (layer colours in the sessions, bigger nodes, the limiter).
 
 **What is whose.** *Owner* = the owner said it. *Session* = the session that wrote it chose it; change it with a reason. Nothing else here has been approved one by one.
 
@@ -47,7 +47,7 @@ Do not print the whole file. Read it with `cut -c1-300 web/index.html`, or `grep
 - Double click is detected by hand in the field, because the same code serves mouse and touch.
 
 ### Sessions
-- **The same `.json` as the app** (version 2), Grey node's x included (`greyXToSession`).
+- **The same `.json` as the app** (version 2), Grey node's x included (`greyXToSession`), and the `color` of each layer.
 - A page cannot open files by their path. The session names its samples and the page looks for those names among the loaded ones; the rest are listed in red. The library is never replaced.
 - *Save* keeps it in `localStorage` **and** downloads the file: a browser may delete what a page keeps (Safari, after 7 days without use).
 - The last state comes back on reload; the user's own sounds do not.
