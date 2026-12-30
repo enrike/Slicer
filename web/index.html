@@ -30,7 +30,10 @@
   #hud { position:absolute; left:10px; bottom:8px; right:54px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none }
   #hud span { font:10.5px/18px var(--mono); padding:0 8px; border:1px solid #1e293b47; border-radius:4px; background:#f5f6f8eb }
   .sw { display:inline-block; width:9px; height:9px; border:1px solid #0f172a59; border-radius:2px; margin-right:5px; vertical-align:-1px }
-  #start { position:absolute; left:50%; top:62%; transform:translate(-50%,-50%); height:46px; font-size:16px; padding:0 24px; box-shadow:0 3px 14px #0004 }
+  #welcome { position:absolute; inset:0; display:none; padding:12px; background:#ffffff73 }  #app.welcome #welcome { display:flex }  #app.welcome #playBtn { visibility:hidden }
+  #welcome > div { margin:auto; width:100%; max-width:400px; max-height:100%; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:10px; padding:20px 22px; box-shadow:0 8px 30px #0f172a33; font-size:13.5px; line-height:1.45; color:var(--text2) }
+  #welcome h1 { margin:0; font-size:20px; line-height:1.2; color:var(--text); display:flex; align-items:center; gap:8px }  #welcome p { margin:10px 0 }  #welcome ol { margin:10px 0 16px; padding-left:20px }  #welcome li { margin:4px 0 }
+  #welcome .go { display:flex; align-items:center; gap:18px }  #welcome a { color:var(--blue); padding:8px 0; cursor:pointer }  #start { height:40px; font-size:15px; padding:0 26px }
   #exit { position:absolute; right:10px; top:10px; display:none }  #app.full #exit { display:block; opacity:.75 }
   #drop { position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:18px; background:#e5e7ebe6; pointer-events:none }
   #toast { position:absolute; right:14px; bottom:44px; max-width:75%; padding:8px 12px; border-radius:6px; background:#1e293bf0; color:#fff; opacity:0; transition:opacity .18s; pointer-events:none }
@@ -65,12 +68,12 @@
   #help > div { max-width:720px; margin:auto }  #help h2 { font-size:15px; margin:14px 0 4px }  #help p { margin:4px 0 }  #help a { color:var(--blue) }  kbd { font:11px var(--mono); border:1px solid var(--border); border-radius:3px; padding:0 4px; background:var(--s50) }
   @media (max-width:980px) { #volTxt, #volLbl { display:none } }
   @media (max-width:700px) { #app { grid-template:44px minmax(0,1fr) minmax(0,42%) / minmax(0,1fr) } #app.nopanel { grid-template:44px minmax(0,1fr) / minmax(0,1fr) }
-                             aside { border-left:0; border-top:1px solid var(--border) } #hud, .master, .ver, header img { display:none } #playBtn { margin-right:auto } }
+                             aside { border-left:0; border-top:1px solid var(--border) } #hud, .master, header img { display:none } #welcome > div { padding:14px 16px; font-size:13px } #welcome p { margin:8px 0 } #welcome ol { margin:8px 0 10px } #playBtn { margin-right:auto } }
   @media (pointer:coarse) { button { height:30px } .seg button { height:28px; min-width:44px } .lock { width:32px; height:28px } select { height:30px } .row { min-height:30px } #region { height:36px } input[type=range] { height:28px } }
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app" class="welcome">
   <header>
     <b>Slicer</b><span class="ver">web</span>
     <a href="https://www.ixi-audio.net" target="_blank" rel="noopener" title="www.ixi-audio.net"><img alt="ixi audio" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAcCAYAAAAa/l2sAAABHElEQVR4nLWYQRKDQAgEgcpffZOvJSeNklFhQE7JZmm6qM1Kqe4ueyx6+JKM1bW0v1oj8I0GMXlMjZCj7n5eXAFz0ev1X959p59q4Jw/vlEgtP+ue2wNwDf4YyWepDsNAXy73slD4We2ISH3w1MAdDtzsdMd2RAzHd4CiTF/sJvICyeBJ8FhWZFqhyvSL8iKMEeiWGCaxZ3hCWmSURM+Ps060pUnZIh6h7vSDVkR9kiw0k1ZEf4Mj80G1WBuidHZoJpevYfHZ4OqNHuGqbQJBnNLUIWmWNV7OLdvUW72SEROmJ0NXpCeHS+R4OTsIZPC8aEw9RgP+YYWO8CT6IR0YNvrs0GHD9i6v/lhX6QgMVyc5x/YhhY7wNaeRN4XsTufLvR8eJsAAAAASUVORK5CYII="></a>
@@ -85,7 +88,13 @@
   </header>
   <main id="stage">
     <canvas id="field"></canvas><div id="hud"></div>
-    <button id="start" class="play">▶ Play</button><button id="exit">Exit Full Screen</button>
+    <div id="welcome"><div role="dialog" aria-label="Welcome">
+      <h1>Slicer <span class="badge">web version</span></h1>
+      <p>A light version to try Slicer in your browser. The free app and plugin do more: sample live from an input, and work inside your DAW.</p>
+      <ol><li>Drag the white, black and grey squares to change the start, length and pitch of the slices.</li><li>Load a sound of your own, or choose a session.</li></ol>
+      <div class="go"><button id="start" class="play">▶ Play</button><a href="https://github.com/enrike/Slicer/releases/latest" target="_blank" rel="noopener">Get the app</a><a id="welcomeHelp" href="#">Help</a></div>
+    </div></div>
+    <button id="exit">Exit Full Screen</button>
     <div id="drop">Drop audio files or .json sessions</div><div id="toast" role="status"></div>
     <div id="help"><div>
       <button id="helpClose" style="float:right">Close</button>
@@ -412,10 +421,11 @@ function onEngine (m) {
   const db = 20 * Math.log10(m.lim), now = performance.now();
   if (db <= -0.1 && (db < limDb || now - limAt > 1000)) { limDb = db; limAt = now; }
 }
+const closeWelcome = () => $('app').classList.remove('welcome');       // its Play, Space or Esc; it is back at the next load
 async function setPlay (on) {
   if (on && ! active) return toast('Load a sample first.');
   if (on && ! await ensureAudio()) return;
-  P.play = on; $('start').hidden = true; changed();
+  P.play = on; closeWelcome(); changed();
 }
 
 // ---------------------------------------------------------------- samples
@@ -768,7 +778,7 @@ const click = (id, f) => { $(id).onclick = e => { f(e); e.currentTarget.blur(); 
 const sure = (id, f) => { const b = $(id), text = b.textContent; let t = 0; const off = () => { clearTimeout(t); t = 0; b.textContent = text; b.classList.remove('armed'); };
   b.onclick = () => { b.blur(); if (t) { off(); f(); } else { b.textContent = id === 'sesDel' ? '?' : 'Sure?'; b.classList.add('armed'); t = setTimeout(off, 3000); } }; };
 const pick = (id, f) => { $(id).onchange = e => { const v = e.target.value; e.target.blur(); f(v); }; };
-click('playBtn', () => setPlay(! P.play)); click('start', () => setPlay(true)); click('recBtn', toggleRec); click('helpBtn', () => $('help').classList.toggle('on')); click('helpClose', () => $('help').classList.remove('on'));
+click('playBtn', () => setPlay(! P.play)); click('start', () => setPlay(true)); click('welcomeHelp', e => { e.preventDefault(); $('help').classList.add('on'); }); click('recBtn', toggleRec); click('helpBtn', () => $('help').classList.toggle('on')); click('helpClose', () => $('help').classList.remove('on'));
 click('panelBtn', () => $('app').classList.toggle('nopanel')); click('fullBtn', () => setFull(true)); click('exit', () => setFull(false)); click('fullRegion', fullRegion);
 click('loadBtn', () => $('files').click()); click('sesImport', () => $('jsonFiles').click()); click('sesSave', saveSession);
 for (const [id, f] of [['files', loadFiles], ['jsonFiles', importSessions]]) $(id).onchange = e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) f(l); };
@@ -791,7 +801,7 @@ document.addEventListener('keydown', e => {
   if (k === 'escape') {                               // one thing for each press; it never stops the sound
     if (e.repeat || performance.now() - leftFull < 400) return;
     if (drags.size || marquee) { drags.clear(); marquee = null; } else if (help.classList.contains('on')) help.classList.remove('on'); else if (/SELECT|INPUT/.test(document.activeElement.tagName)) document.activeElement.blur();
-    else if (full) setFull(false); else selected.clear();
+    else if (full) setFull(false); else if ($('app').classList.contains('welcome')) closeWelcome(); else selected.clear();
     dirty = true; return;
   }
   if (e.target.tagName === 'SELECT') return;

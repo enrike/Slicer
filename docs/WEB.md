@@ -40,7 +40,7 @@ Do not print the whole file. Read it with `cut -c1-300 web/index.html`, or `grep
 - **No `SharedArrayBuffer`**: it needs special server headers, which GitHub Pages cannot set. Any static https host will do.
 
 ### Browser traps
-- Sound starts only after a click or a tap: hence the big Play button.
+- Sound starts only after a click or a tap: hence the Play of the welcome card.
 - The worklet is loaded from a `data:` URL: Chrome refuses a `blob:` one on `file://`.
 - Sounds are decoded with an `OfflineAudioContext` at 48 kHz, so they load before the first Play. The samples are then handed to the audio thread, not copied; the page keeps only the 900 peaks. Limit: 10 minutes (the app: 30), for the memory of tablets.
 - `navigator.audioSession.type = 'playback'`: meant to sound on an iPhone or iPad with the silent switch on. **Not tried on a real one.**
@@ -59,6 +59,9 @@ Do not print the whole file. Read it with `cut -c1-300 web/index.html`, or `grep
 - `R` does nothing: there is no sampling.
 
 - **The limiter is always on, without a switch** (*owner*, for every web version): a session with it off plays with it on here. Its badge shows, to the left of `reset to default`, only while it turns the output down.
+
+- **Welcome card** (*owner*, for every web version; ixi-juce-guide §13): over the field at every load. Its Play or Space start the sound and close it; Esc only closes it (*session*).
+  While it is open the top bar's Play is hidden, with its room kept.
 
 ### Left out
 Plugin and automation, MIDI, SAMPLING, background image, cards that move or fold, sound card choice, sample paths.
